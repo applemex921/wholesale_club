@@ -1,0 +1,7 @@
+@extends('errors.layout')
+@section('title', __('এই পেজ দেখার অনুমতি নেই'))
+@section('code', '403')
+@section('icon', 'shield')
+@section('color', 'red')
+@section('message', __('এই পেজ দেখার অনুমতি নেই'))
+@section('hint', __('আপনার অ্যাকাউন্টে এই পেজটি খোলা যায় না।'))

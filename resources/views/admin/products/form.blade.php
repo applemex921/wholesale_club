@@ -1,0 +1,122 @@
+{{--
+| প্রোডাক্ট তৈরি/এডিট ফর্ম (কন্ট্রোলার: Admin/ProductController)
+| • দাম + ছাড় % → দোকানদার ছাড়ের পরের দামে কেনে (পাশে লাইভ হিসাব)
+| • যত খুশি ছবি: একসাথে কয়েকটা বাছাই করুন; ছবি টেনে ক্রম বদলান; প্রথম ছবি = মূল ছবি
+| ছবি আপলোডের জন্য enctype="multipart/form-data" জরুরি।
+--}}
+@extends('layouts.admin')
+@section('title', $product->exists ? __('প্রোডাক্ট এডিট') : __('নতুন প্রোডাক্ট'))
+@section('content')
+<form method="POST" enctype="multipart/form-data" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}"
+      class="grid lg:grid-cols-[1fr_360px] gap-5 items-start"
+      x-data="{ price: {{ (float) old('price', $product->price ?? 0) }}, disc: {{ (float) old('discount_percent', $product->discount_percent ?? 0) }}, cost: {{ (float) old('cost_price', $product->cost_price ?? 0) ?: "''" }},
+                get sale() { return Math.round(this.price * (100 - Math.min(this.disc || 0, 100))) / 100 } }">
+    @csrf @if ($product->exists) @method('PUT') @endif
+    <div class="space-y-5">
+        <div class="card grid sm:grid-cols-2 gap-4">
+            <div class="sm:col-span-2 card-title">{{ __('প্রোডাক্টের তথ্য') }}</div>
+            <div class="sm:col-span-2"><label class="label">{{ __('নাম *') }}</label><input name="name" value="{{ old('name', $product->name) }}" class="input" required></div>
+            <div><label class="label">SKU *</label><input name="sku" value="{{ old('sku', $product->sku) }}" class="input" required></div>
+            <div><label class="label">{{ __('ক্যাটাগরি *') }}</label>
+                <select name="category_id" class="input" required><option value="">{{ __('— বাছাই করুন —') }}</option>
+                    @foreach ($categories as $c)<option value="{{ $c->id }}" @selected(old('category_id', $product->category_id) == $c->id)>{{ $c->name }}</option>@endforeach</select></div>
+            <div><label class="label">{{ __('ইউনিট *') }}</label><input name="unit" value="{{ old('unit', $product->unit) }}" class="input" placeholder="pcs / kg / box / carton" required></div>
+            <div><label class="label">{{ __('স্ট্যাটাস') }}</label>
+                <select name="status" class="input">
+                    <option value="active" @selected(old('status', $product->status) === 'active')>{{ __('সক্রিয়') }}</option>
+                    <option value="inactive" @selected(old('status', $product->status) === 'inactive')>{{ __('নিষ্ক্রিয়') }}</option>
+                </select></div>
+            <div><label class="label">{{ __('সর্বনিম্ন অর্ডার (MOQ)') }}</label><input type="number" name="min_order_qty" min="1" value="{{ old('min_order_qty', $product->min_order_qty ?: 1) }}" class="input"></div>
+            <div><label class="label">{{ __('প্যাক সাইজ (এর গুণিতকে অর্ডার)') }}</label><input type="number" name="qty_step" min="1" value="{{ old('qty_step', $product->qty_step ?: 1) }}" class="input"></div>
+            <div class="sm:col-span-2"><label class="label">{{ __('বিবরণ') }}</label><textarea name="description" rows="4" class="input">{{ old('description', $product->description) }}</textarea></div>
+        </div>
+
+        {{-- ===== ছবি (যত খুশি) ===== --}}
+        <div class="card" x-data="productImages()">
+            <div class="flex items-center justify-between gap-3">
+                <div><div class="card-title">{{ __('ছবি') }}</div><div class="card-sub">{{ __('যত খুশি ছবি দিন। প্রথম ছবিটা মূল ছবি; টেনে এনে ক্রম বদলান। দোকানদার কার্ডে মাউস/আঙুল নিলে ছবিগুলো স্লাইড হবে।') }}</div></div>
+            </div>
+            <div class="mt-4 grid grid-cols-3 sm:grid-cols-5 gap-3" x-ref="list">
+                @foreach ($product->exists ? $product->images : [] as $img)
+                    <div class="relative group rounded-xl overflow-hidden ring-1 ring-slate-200 dark:ring-white/10 aspect-square bg-slate-50 cursor-move" draggable="true"
+                         @dragstart="drag = $el" @dragover.prevent @drop.prevent="drop($el)">
+                        <input type="hidden" name="image_order[]" value="{{ $img->id }}">
+                        <img src="{{ $img->url() }}" alt="" class="w-full h-full object-cover" loading="lazy">
+                        <span class="absolute left-1.5 top-1.5 badge bg-black/60 text-white text-[10px]! px-1.5! py-0.5!" x-show="$el.parentElement.firstElementChild === $el">{{ __('মূল') }}</span>
+                        <label class="absolute right-1.5 top-1.5 flex items-center gap-1 rounded-lg bg-white/90 dark:bg-slate-900/90 px-1.5 py-1 text-[11px] font-semibold text-rose-600 cursor-pointer">
+                            <input type="checkbox" name="remove_images[]" value="{{ $img->id }}" class="check w-3.5! h-3.5!"> {{ __('মুছুন') }}
+                        </label>
+                    </div>
+                @endforeach
+                <template x-for="(u, k) in previews" :key="k">
+                    <div class="relative rounded-xl overflow-hidden ring-2 ring-brand-400 aspect-square"><img :src="u" class="w-full h-full object-cover" alt=""><span class="absolute left-1.5 bottom-1.5 badge bg-brand-600 text-white text-[10px]!">{{ __('নতুন') }}</span></div>
+                </template>
+                <label class="aspect-square rounded-xl border-2 border-dashed border-slate-300 dark:border-white/15 grid place-items-center text-center text-xs text-slate-500 cursor-pointer hover:border-brand-400 hover:text-brand-600">
+                    <span><x-icon name="upload" class="w-6 h-6 mx-auto mb-1" />{{ __('ছবি যোগ করুন') }}</span>
+                    <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" @change="pick($event)">
+                </label>
+            </div>
+            <div class="mt-2 text-xs text-slate-500">{{ __('jpg/png/webp, প্রতিটা ৩ MB পর্যন্ত, একবারে ১০টা। ছবি অটো ছোট ও webp করে সেভ হয়।') }}</div>
+            @error('images')<div class="err">{{ $message }}</div>@enderror @error('images.*')<div class="err">{{ $message }}</div>@enderror
+        </div>
+    </div>
+
+    {{-- ===== দাম ও ছাড় ===== --}}
+    <div class="space-y-5 lg:sticky lg:top-24">
+        <div class="card space-y-4">
+            <div class="card-title">{{ __('দাম ও ছাড়') }}</div>
+            <div><label class="label">{{ __('দাম (৳) *') }}</label><input type="number" step="0.01" min="0" name="price" x-model.number="price" class="input" required></div>
+            <div><label class="label">{{ __('ছাড় (%)') }}</label>
+                <div class="relative"><input type="number" step="0.01" min="0" max="90" name="discount_percent" x-model.number="disc" class="input pr-10!"><span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span></div>
+                <div class="mt-2 flex flex-wrap gap-1.5">@foreach ([0, 5, 10, 15, 20, 25] as $d)<button type="button" class="badge bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700 dark:bg-white/5 dark:text-slate-300" @click="disc = {{ $d }}">{{ $d }}%</button>@endforeach</div>
+                @error('discount_percent')<div class="err">{{ $message }}</div>@enderror</div>
+            <div><label class="label">{{ __('আগের দাম (ঐচ্ছিক, কেটে দেখাবে)') }}</label><input type="number" step="0.01" min="0" name="compare_price" value="{{ old('compare_price', $product->compare_price) }}" class="input"></div>
+            <div class="rounded-2xl p-4 bg-linear-to-br from-brand-600 to-violet-600 text-white">
+                <div class="text-xs text-white/75">{{ __('দোকানদার যে দামে কিনবে') }}</div>
+                <div class="mt-1 flex items-baseline gap-2">
+                    <span class="text-2xl font-extrabold">৳<span x-text="sale.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></span>
+                    <s class="text-sm text-white/60" x-show="disc > 0">৳<span x-text="price.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></s>
+                    <span class="badge bg-white text-rose-600" x-show="disc > 0" x-text="'-' + disc + '%'"></span>
+                </div>
+            </div>
+        </div>
+        {{-- কেনা দাম ও প্রথম স্টক (v4.1): নতুন প্রোডাক্টে স্টক দিলে সাথে সাথে স্টক ইন + ক্রয় হিসাবে ওঠে --}}
+        <div class="card space-y-3">
+            <div class="card-title flex items-center gap-2"><x-icon name="package" class="w-5 h-5 text-violet-500" /> {{ __('কেনা দাম ও স্টক') }}</div>
+            <div><label class="label">{{ __('কেনা দাম (প্রতি ইউনিট ৳)') }}</label><input type="number" step="0.01" min="0" name="cost_price" value="{{ old('cost_price', $product->cost_price) }}" class="input" x-model.number="cost">
+                <div class="text-xs mt-1" x-show="cost > 0 && sale > 0">{{ __('প্রতি ইউনিটে লাভ') }}: <b :class="sale - cost >= 0 ? 'text-emerald-600' : 'text-rose-600'" x-text="'৳' + (sale - cost).toFixed(2)"></b></div></div>
+            @unless ($product->exists)
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="label">{{ __('প্রথম স্টক (পরিমাণ)') }}</label><input type="number" min="1" name="initial_qty" value="{{ old('initial_qty') }}" class="input"></div>
+                    <div><label class="label">{{ __('কোন শপে') }}</label><select name="initial_shop_id" class="input">@foreach ($shops ?? [] as $sh)<option value="{{ $sh->id }}">{{ $sh->name }}</option>@endforeach</select></div>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <div><label class="label">{{ __('সাপ্লায়ার') }}</label><input name="supplier" value="{{ old('supplier') }}" class="input" maxlength="150"></div>
+                    <div><label class="label">{{ __('চালান / মেমো নং') }}</label><input name="invoice_no" value="{{ old('invoice_no') }}" class="input" maxlength="80"></div>
+                </div>
+                <p class="text-xs text-slate-500">{{ __('পরিমাণ দিলে প্রোডাক্টটা সাথে সাথে শপের স্টকে যোগ হবে এবং ক্রয় হিসাবে উঠবে। পরে আরও কিনলে "ক্রয় হিসাব" পেজ থেকে যোগ করুন।') }}</p>
+            @endunless
+        </div>
+        {{-- v5.0: কোন সাপ্লায়ার মাল দেয় (অর্ডার হলে তার কাছে সাপ্লাই অর্ডার যায়) + কোন এলাকায় বিক্রি হবে --}}
+        <div class="card space-y-3">
+            <div class="card-title flex items-center gap-2"><x-icon name="store" class="w-5 h-5 text-emerald-500" /> {{ __('সাপ্লায়ার ও এলাকা') }}</div>
+            <div><label class="label">{{ __('কোন সাপ্লায়ার এই প্রোডাক্ট দেয়') }}</label>
+                <select name="supplier_id" class="input"><option value="">{{ __('কোনো সাপ্লায়ার নেই (নিজের স্টক)') }}</option>
+                    @foreach ($suppliers ?? [] as $sp)<option value="{{ $sp->id }}" @selected((int) old('supplier_id', $product->supplier_id) === $sp->id)>{{ $sp->business_name }}</option>@endforeach</select></div>
+            <div><label class="label">{{ __('সাপ্লায়ারকে প্রতি ইউনিটে কত দিতে হবে (৳)') }}</label><input type="number" step="0.01" min="0" name="supplier_price" value="{{ old('supplier_price', $product->supplier_price) }}" class="input" placeholder="{{ __('ফাঁকা = কেনা দাম') }}">
+                <p class="text-xs text-slate-500 mt-1">{{ __('অর্ডার ডেলিভারি হলে এই হিসাবে সাপ্লায়ারের অ্যাকাউন্টে টাকা "ট্রান্সফার পেন্ডিং" দেখাবে।') }}</p></div>
+            @include('partials.area-picker', ['model' => $product, 'lockDistrict' => $lockDistrict ?? null])
+            <p class="text-xs text-slate-500">{{ __('দোকানদার শুধু নিজের জেলার প্রোডাক্ট + "সারা বাংলাদেশ" প্রোডাক্ট দেখে।') }}</p>
+        </div>
+        <div class="card space-y-3">
+            <div class="card-title flex items-center gap-2"><x-icon name="truck" class="w-5 h-5 text-brand-500" /> {{ __('ডেলিভারি সময়') }}</div>
+            <div class="grid grid-cols-2 gap-3">
+                <div><label class="label">{{ __('ক্যাশ/মেইন ব্যালেন্সে (দিন)') }}</label><input type="number" min="0" max="90" name="delivery_days_cash" value="{{ old('delivery_days_cash', $product->delivery_days_cash) }}" class="input" placeholder="{{ \App\Models\Setting::get('delivery_days_cash') }}"></div>
+                <div><label class="label">{{ __('ক্রেডিটে (দিন)') }}</label><input type="number" min="0" max="90" name="delivery_days_credit" value="{{ old('delivery_days_credit', $product->delivery_days_credit) }}" class="input" placeholder="{{ \App\Models\Setting::get('delivery_days_credit') }}"></div>
+            </div>
+            <p class="text-xs text-slate-500">{{ __('ফাঁকা রাখলে সেটিংসের সাধারণ সময় খাটবে। এক অর্ডারে কয়েকটা প্রোডাক্ট থাকলে যেটার সময় বেশি সেটাই ধরা হয়।') }}</p>
+        </div>
+        <div class="flex gap-2"><button class="btn-primary flex-1">{{ __('সেভ') }}</button><a href="{{ route('admin.products.index') }}" class="btn">{{ __('বাতিল') }}</a></div>
+    </div>
+</form>
+@endsection

@@ -1,0 +1,72 @@
+<?php
+
+namespace App\Http\Controllers\Admin;
+
+use App\Models\Setting;
+use App\Services\ActivityLogService;
+use App\Services\InstallmentService;
+use Illuminate\Http\Request;
+
+/**
+ * v5.0 সুপার অ্যাডমিন: ব্যবসার নিয়ম এক পেজে —
+ *   লোন মেয়াদ (১০/২০/৩০ দিন বা যেকোনো), প্রতিটির চার্জ % ও আগাম শোধের রিওয়ার্ড %
+ *   রিওয়ার্ড: ২৪ ঘণ্টা রাখা, কেনাকাটা %, ক্যাশব্যাক → রিওয়ার্ড, মেইন ব্যালেন্সে নেওয়ার সর্বনিম্ন
+ *   মিনিমাম অর্ডার (মেইন ব্যালেন্স/অনলাইন ও ক্রেডিট আলাদা), ক্রেডিট বৃদ্ধি, জেলাভিত্তিক প্রোডাক্ট, সাপ্লায়ার পেমেন্ট
+ */
+class BusinessSettingController extends AdminController
+{
+    private const KEYS = [
+        'loan_tenor_enabled', 'loan_early_days', 'reward_enabled', 'profit_to_reward', 'reward_hold_hours', 'reward_purchase_percent',
+        'reward_purchase_credit', 'cashback_to_reward', 'reward_min_convert', 'credit_grow_enabled', 'credit_grow_percent', 'credit_grow_cap',
+        'min_order_amount', 'min_order_credit', 'district_products_only', 'supplier_settle_enabled', 'supplier_min_withdraw',
+        'installment_start', 'home_getapp_title', 'home_getapp_text',
+    ];
+
+    private const BOOLS = ['loan_tenor_enabled', 'reward_enabled', 'profit_to_reward', 'reward_purchase_credit', 'cashback_to_reward', 'credit_grow_enabled', 'district_products_only', 'supplier_settle_enabled'];
+
+    public function edit()
+    {
+        $values = [];
+        foreach (self::KEYS as $k) {
+            $values[$k] = Setting::get($k);
+        }
+
+        return view('admin.business-settings', ['v' => $values, 'tenors' => InstallmentService::tenors() ?: [['days' => 10, 'percent' => 0, 'reward' => 0]]]);
+    }
+
+    public function update(Request $request)
+    {
+        $data = $request->validate([
+            'tenors' => ['nullable', 'array', 'max:8'],
+            'tenors.*.days' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'tenors.*.percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'tenors.*.reward' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'loan_early_days' => ['required', 'integer', 'min:0', 'max:60'],
+            'reward_hold_hours' => ['required', 'integer', 'min:0', 'max:720'],
+            'reward_purchase_percent' => ['required', 'numeric', 'min:0', 'max:50'],
+            'reward_min_convert' => ['required', 'numeric', 'min:0', 'max:1000000'],
+            'credit_grow_percent' => ['required', 'numeric', 'min:0', 'max:100'],
+            'credit_grow_cap' => ['required', 'numeric', 'min:0', 'max:100000000'],
+            'min_order_amount' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'min_order_credit' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'supplier_min_withdraw' => ['required', 'numeric', 'min:0', 'max:10000000'],
+            'installment_start' => ['required', 'in:after_delivery,on_confirm'],
+            'home_getapp_title' => ['nullable', 'string', 'max:120'],
+            'home_getapp_text' => ['nullable', 'string', 'max:300'],
+        ]);
+        $tenors = collect($data['tenors'] ?? [])->filter(fn ($t) => (int) ($t['days'] ?? 0) > 0)
+            ->map(fn ($t) => ['days' => (int) $t['days'], 'percent' => (float) ($t['percent'] ?? 0), 'reward' => (float) ($t['reward'] ?? 0)])
+            ->unique('days')->sortBy('days')->values()->all();
+        Setting::set('loan_tenors', json_encode($tenors));
+        foreach (self::KEYS as $k) {
+            if (in_array($k, self::BOOLS, true)) {
+                Setting::set($k, $request->boolean($k) ? '1' : '0');
+            } elseif (array_key_exists($k, $data)) {
+                Setting::set($k, (string) ($data[$k] ?? ''));
+            }
+        }
+        ActivityLogService::log('settings.business_updated', null, [], ['tenors' => $tenors]);
+
+        return back()->with('success', __('সেটিং সেভ হয়েছে।'));
+    }
+}

@@ -1,0 +1,7 @@
+@extends('errors.layout')
+@section('title', __('পেজের মেয়াদ শেষ'))
+@section('code', '419')
+@section('icon', 'refresh-cw')
+@section('color', 'amber')
+@section('message', __('পেজের মেয়াদ শেষ'))
+@section('hint', __('অনেকক্ষণ পেজ খোলা ছিল। পেজটি রিফ্রেশ করে আবার চেষ্টা করুন।'))

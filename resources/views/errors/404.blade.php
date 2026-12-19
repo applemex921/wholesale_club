@@ -1,0 +1,7 @@
+@extends('errors.layout')
+@section('title', __('পেজটি পাওয়া যায়নি'))
+@section('code', '404')
+@section('icon', 'search')
+@section('color', 'indigo')
+@section('message', __('পেজটি পাওয়া যায়নি'))
+@section('hint', __('লিংকটি ভুল অথবা পেজটি সরিয়ে ফেলা হয়েছে।'))

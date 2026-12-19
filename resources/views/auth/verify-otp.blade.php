@@ -1,0 +1,19 @@
+{{-- মোবাইল OTP যাচাই (রেজিস্ট্রেশনের পরে, বা যাচাই না হওয়া অবস্থায় লগইন করলে)। কন্ট্রোলার: Auth/RegisterController --}}
+@extends('layouts.guest')
+@section('title', __('মোবাইল নম্বর যাচাই'))
+@section('subtitle', __(':phone নম্বরে ৬ ডিজিটের OTP পাঠানো হয়েছে। ৫ মিনিটের মধ্যে নিচে লিখুন।', ['phone' => $phone]))
+@section('content')
+<div class="flex justify-center mb-6"><span class="icon-tile tile-indigo w-16! h-16! rounded-2xl!"><x-icon name="message-square-text" class="w-8! h-8!" /></span></div>
+<form method="POST" action="{{ route('otp.verify') }}" class="space-y-5">
+    @csrf
+    <div>
+        <input name="code" class="input text-center text-3xl! font-bold tracking-[0.6em] py-4!" maxlength="6" inputmode="numeric" autocomplete="one-time-code" placeholder="••••••" required autofocus>
+        @error('code')<div class="err text-center">{{ $message }}</div>@enderror
+    </div>
+    <button class="btn-primary w-full py-3! text-base"><x-icon name="badge-check" class="w-4 h-4" /> {{ __('যাচাই করুন') }}</button>
+</form>
+<form method="POST" action="{{ route('otp.resend') }}" class="mt-5 text-center">
+    @csrf
+    <button class="text-sm font-semibold text-brand-600 dark:text-brand-300 hover:underline">{{ __('OTP পাননি? আবার পাঠান') }}</button>
+</form>
+@endsection

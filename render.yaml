@@ -1,0 +1,22 @@
+# Render Blueprint: Render এ "New + > Blueprint" দিয়ে এই repo বেছে নিলে
+# নিজে থেকেই Docker দিয়ে সাইট বানাবে (Node বাছাই করার ঝামেলা নেই)।
+services:
+  - type: web
+    name: wholesale-club
+    runtime: docker
+    plan: free
+    region: singapore
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /up
+    autoDeploy: true
+    envVars:
+      - key: APP_KEY
+        generateValue: true
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: DEMO_DATA
+        value: "1"

@@ -1,0 +1,7 @@
+@extends('errors.layout')
+@section('title', __('সার্ভারে সমস্যা হয়েছে'))
+@section('code', '500')
+@section('icon', 'triangle-alert')
+@section('color', 'red')
+@section('message', __('সার্ভারে সমস্যা হয়েছে'))
+@section('hint', __('কিছুক্ষণ পর আবার চেষ্টা করুন। সমস্যা থাকলে storage/logs/laravel.log দেখুন।'))

@@ -1,0 +1,24 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use Closure;
+use Illuminate\Http\Request;
+
+/**
+ * অ্যাপের (APK / ডেস্কটপ WebView) Start URL এ ?app=1 থাকলে "wc_app" কুকি সেভ করে,
+ * যাতে লগইনের পরের সব পেজেও "অ্যাপ নিন" বাটন লুকানো থাকে। ?app=0 দিলে কুকি মুছে যায়।
+ * কোন পেজে বাটন লুকাবে তার সিদ্ধান্ত: App\Support\Brand::inApp()
+ */
+class DetectAppShell
+{
+    public function handle(Request $request, Closure $next)
+    {
+        $response = $next($request);
+        if ($request->has('app') && in_array($request->query('app'), ['0', '1'], true) && method_exists($response, 'withCookie')) {
+            $response->withCookie($request->query('app') === '1' ? cookie()->forever('wc_app', '1') : cookie()->forget('wc_app'));
+        }
+
+        return $response;
+    }
+}

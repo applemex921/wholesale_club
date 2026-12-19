@@ -1,0 +1,14 @@
+{
+    // GitHub Codespaces: Code → Codespaces → Create codespace চাপলেই সব নিজে সেটআপ হয়ে সাইট চালু হয়
+    "name": "Wholesale Club",
+    "image": "mcr.microsoft.com/devcontainers/php:1-8.2-bookworm",
+    "forwardPorts": [8000],
+    "portsAttributes": {
+        "8000": { "label": "Wholesale Club", "onAutoForward": "openBrowser" }
+    },
+    "postCreateCommand": "bash .devcontainer/setup.sh",
+    "postAttachCommand": "php artisan serve --host=0.0.0.0 --port=8000",
+    "customizations": {
+        "vscode": { "extensions": ["bmewburn.vscode-intelephense-client"] }
+    }
+}
