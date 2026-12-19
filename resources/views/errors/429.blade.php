@@ -1,0 +1,7 @@
+@extends('errors.layout')
+@section('title', __('অনেকবার চেষ্টা করা হয়েছে'))
+@section('code', '429')
+@section('icon', 'timer')
+@section('color', 'orange')
+@section('message', __('অনেকবার চেষ্টা করা হয়েছে'))
+@section('hint', __('একটু অপেক্ষা করে আবার চেষ্টা করুন।'))

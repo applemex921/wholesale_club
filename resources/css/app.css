@@ -1,0 +1,255 @@
+/*
+|--------------------------------------------------------------------------
+| Wholesale Club — ডিজাইন সিস্টেম (Tailwind CSS v4)
+|--------------------------------------------------------------------------
+| `npm run build` চালালে public/build এ কম্পাইল হয়। কাজের সময় `npm run dev` চালু রাখলে সাথে সাথে বদল দেখা যায়।
+|
+| এই ফাইলে যা আছে (উপর থেকে নিচে):
+|   ১. @theme      → ফন্ট আর ব্র্যান্ড রং (brand = ইন্ডিগো→ভায়োলেট)। পুরো সাইটের রং বদলাতে এখানে বদলান।
+|   ২. dark mode   → <html class="dark"> হলে `dark:` ক্লাসগুলো কাজ করে (টগল বাটন: resources/js/app.js → theme)।
+|   ৩. components  → card, btn, input, tbl, badge, stat-card, icon-tile, hero, sidebar (nav-*) ইত্যাদি।
+|                    কোনো বাটন/কার্ডের ডিজাইন সব পেজে একসাথে বদলাতে শুধু এখানে বদলান।
+|   ৪. dark overrides → পুরনো পেজে ব্যবহৃত bg-white / text-gray-* ক্লাস ডার্ক মোডে ঠিকমতো দেখানোর নিয়ম।
+*/
+@import 'tailwindcss';
+
+@source '../../vendor/laravel/framework/src/Illuminate/Pagination/resources/views/*.blade.php';
+@source '../../storage/framework/views/*.php';
+@source '../**/*.blade.php';
+@source '../**/*.js';
+@source '../../app/**/*.php';
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+    --font-sans: 'Plus Jakarta Sans', 'Hind Siliguri', 'Hind', ui-sans-serif, system-ui, sans-serif;
+
+    /* ব্র্যান্ড রং (স্ক্রিনশটের ইন্ডিগো-ভায়োলেট)। */
+    --color-brand-50: #eef1ff;
+    --color-brand-100: #e0e5ff;
+    --color-brand-200: #c7cffe;
+    --color-brand-300: #a4adfc;
+    --color-brand-400: #8183f8;
+    --color-brand-500: #6563f1;
+    --color-brand-600: #4f46e5;
+    --color-brand-700: #4338ca;
+    --color-brand-800: #3730a3;
+    --color-brand-900: #312e81;
+
+    /* সাইডবারের গাঢ় নেভি */
+    --color-navy-700: #1c2350;
+    --color-navy-800: #141a3d;
+    --color-navy-900: #0d1230;
+    --color-navy-950: #090d24;
+
+    /* পেজের ব্যাকগ্রাউন্ড */
+    --color-canvas: #f3f5fb;
+    --color-canvas-dark: #0a0f22;
+}
+
+@layer base {
+    html { -webkit-font-smoothing: antialiased; }
+    body { @apply bg-canvas text-slate-800 dark:bg-canvas-dark dark:text-slate-200; }
+    [x-cloak] { display: none !important; }
+    ::selection { @apply bg-brand-200 text-brand-900; }
+    a { @apply transition-colors; }
+    /* পাতলা সুন্দর স্ক্রলবার */
+    .scroll-thin { scrollbar-width: thin; scrollbar-color: rgb(255 255 255 / .15) transparent; }
+}
+
+@layer components {
+    /* ---------- কার্ড ---------- */
+    .card {
+        @apply relative bg-white rounded-2xl border border-slate-200/70 p-5 shadow-[0_1px_2px_rgba(16,24,40,.04),0_8px_24px_-12px_rgba(16,24,40,.08)]
+               dark:bg-slate-900/70 dark:border-white/[.06] dark:shadow-none;
+    }
+    .card-title { @apply text-base font-bold text-slate-900 dark:text-white; }
+    .card-sub { @apply text-xs text-slate-500 dark:text-slate-400; }
+    .link-more { @apply inline-flex items-center gap-1 text-sm font-semibold text-brand-600 hover:text-brand-700 dark:text-brand-300 dark:hover:text-brand-200; }
+
+    /* ---------- বাটন ---------- */
+    .btn {
+        @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold border border-slate-200 bg-white text-slate-700
+               hover:bg-slate-50 hover:border-slate-300 cursor-pointer transition disabled:opacity-50 disabled:cursor-not-allowed
+               dark:bg-slate-800 dark:border-white/10 dark:text-slate-200 dark:hover:bg-slate-700;
+    }
+    .btn-primary {
+        @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer transition
+               bg-linear-to-r from-brand-600 to-violet-600 shadow-[0_8px_20px_-8px_rgba(79,70,229,.7)] hover:brightness-110 disabled:opacity-50;
+    }
+    .btn-danger {
+        @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer transition
+               bg-linear-to-r from-rose-500 to-red-600 shadow-[0_8px_20px_-8px_rgba(225,29,72,.6)] hover:brightness-110;
+    }
+    .btn-success {
+        @apply inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl text-sm font-semibold text-white cursor-pointer transition
+               bg-linear-to-r from-emerald-500 to-teal-600 shadow-[0_8px_20px_-8px_rgba(16,185,129,.6)] hover:brightness-110;
+    }
+    .btn-light { @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold bg-white text-brand-700 shadow-lg shadow-black/10 hover:bg-brand-50 transition; }
+    .btn-glass { @apply inline-flex items-center justify-center gap-2 px-5 py-3 rounded-xl text-sm font-bold text-white bg-white/10 border border-white/30 hover:bg-white/20 backdrop-blur transition; }
+    .btn-sm { @apply px-2.5 py-1.5 text-xs rounded-lg; }
+    .btn-icon { @apply inline-flex items-center justify-center w-10 h-10 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 hover:text-brand-600 transition
+                       dark:bg-slate-800 dark:border-white/10 dark:text-slate-300 dark:hover:bg-slate-700; }
+
+    /* ---------- ফর্ম ---------- */
+    .input {
+        @apply w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm text-slate-800 placeholder:text-slate-400 outline-none transition
+               focus:border-brand-500 focus:ring-4 focus:ring-brand-500/10
+               dark:bg-slate-800/80 dark:border-white/10 dark:text-slate-100 dark:placeholder:text-slate-500;
+    }
+    .label { @apply block text-sm font-semibold text-slate-700 mb-1.5 dark:text-slate-300; }
+    .err { @apply text-xs text-rose-600 mt-1 dark:text-rose-400; }
+    .check { @apply w-4 h-4 rounded border-slate-300 text-brand-600 accent-brand-600; }
+
+    /* ---------- টেবিল ---------- */
+    .tbl { @apply w-full text-sm; }
+    .tbl th { @apply text-left text-xs font-semibold text-slate-500 bg-slate-50 px-4 py-3 whitespace-nowrap first:rounded-l-xl last:rounded-r-xl dark:bg-white/[.04] dark:text-slate-400; }
+    .tbl td { @apply px-4 py-3.5 border-b border-slate-100 align-middle dark:border-white/[.06]; }
+    .tbl tbody tr { @apply transition-colors hover:bg-slate-50/70 dark:hover:bg-white/[.03]; }
+    .tbl tbody tr:last-child td { @apply border-b-0; }
+
+    /* ---------- ব্যাজ / চিপ ---------- */
+    .badge { @apply inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-xs font-semibold whitespace-nowrap; }
+    .badge-dot::before { content: ''; @apply w-1.5 h-1.5 rounded-full bg-current; }
+    .chip { @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-white/15 text-white border border-white/20 backdrop-blur; }
+    .pill-ok { @apply inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300; }
+    .count-badge { @apply inline-flex items-center justify-center min-w-5 h-5 px-1.5 rounded-full text-[11px] font-bold; }
+
+    /* ---------- আইকন টাইল (গ্রেডিয়েন্ট বক্সে সাদা আইকন) ---------- */
+    .icon-tile { @apply inline-flex items-center justify-center shrink-0 w-11 h-11 rounded-xl text-white shadow-lg; }
+    .icon-tile svg { @apply w-5 h-5; }
+    .tile-blue   { @apply bg-linear-to-br from-blue-500 to-indigo-600 shadow-blue-500/30; }
+    .tile-green  { @apply bg-linear-to-br from-emerald-400 to-green-600 shadow-emerald-500/30; }
+    .tile-amber  { @apply bg-linear-to-br from-amber-400 to-orange-500 shadow-amber-500/30; }
+    .tile-violet { @apply bg-linear-to-br from-violet-500 to-purple-600 shadow-violet-500/30; }
+    .tile-cyan   { @apply bg-linear-to-br from-cyan-400 to-sky-600 shadow-cyan-500/30; }
+    .tile-orange { @apply bg-linear-to-br from-orange-400 to-red-500 shadow-orange-500/30; }
+    .tile-red    { @apply bg-linear-to-br from-rose-500 to-red-600 shadow-rose-500/30; }
+    .tile-indigo { @apply bg-linear-to-br from-indigo-500 to-violet-600 shadow-indigo-500/30; }
+    .tile-pink   { @apply bg-linear-to-br from-pink-500 to-rose-600 shadow-pink-500/30; }
+    .tile-teal   { @apply bg-linear-to-br from-teal-400 to-emerald-600 shadow-teal-500/30; }
+
+    /* ---------- স্ট্যাট কার্ড (কোণে হালকা রঙিন আভা) ---------- */
+    .stat-card {
+        @apply relative overflow-hidden bg-white rounded-2xl border border-slate-200/70 p-5 shadow-[0_1px_2px_rgba(16,24,40,.04),0_8px_24px_-12px_rgba(16,24,40,.08)]
+               dark:bg-slate-900/70 dark:border-white/[.06] dark:shadow-none;
+    }
+    .stat-card::after { content: ''; @apply pointer-events-none absolute -top-16 -right-16 w-44 h-44 rounded-full blur-3xl opacity-60 dark:opacity-25; }
+    .stat-card.glow-blue::after   { @apply bg-blue-100; }
+    .stat-card.glow-green::after  { @apply bg-emerald-100; }
+    .stat-card.glow-amber::after  { @apply bg-amber-100; }
+    .stat-card.glow-violet::after { @apply bg-violet-100; }
+    .stat-card.glow-cyan::after   { @apply bg-cyan-100; }
+    .stat-card.glow-orange::after { @apply bg-orange-100; }
+    .stat-card.glow-red::after    { @apply bg-rose-100; }
+    .stat-card.glow-indigo::after { @apply bg-indigo-100; }
+    .stat-label { @apply text-sm font-medium text-slate-600 dark:text-slate-400; }
+    .stat-value { @apply mt-4 text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white; }
+    .stat-hint { @apply mt-2 text-xs text-slate-500 dark:text-slate-400; }
+
+    /* ---------- হিরো ব্যানার ---------- */
+    .hero {
+        @apply relative overflow-hidden rounded-3xl p-6 sm:p-8 text-white
+               bg-linear-to-r from-[#3a55f5] via-[#5a4bf1] to-[#8a3ef0] shadow-[0_24px_48px_-24px_rgba(79,70,229,.75)];
+    }
+    .hero::before { content: ''; @apply pointer-events-none absolute -top-24 right-1/3 w-80 h-80 rounded-full bg-white/10 blur-3xl; }
+    .hero::after  { content: ''; @apply pointer-events-none absolute -bottom-32 -right-10 w-96 h-96 rounded-full bg-fuchsia-400/20 blur-3xl; }
+    .glass { @apply relative rounded-2xl bg-white/10 border border-white/25 backdrop-blur-md; }
+
+    /* ---------- সাইডবার ---------- */
+    .sidebar { @apply bg-linear-to-b from-navy-900 via-navy-900 to-navy-950 text-slate-300; }
+    .nav-section { @apply px-3 pt-5 pb-2 text-[11px] font-semibold tracking-wide text-slate-500; }
+    .nav-link { @apply relative flex items-center gap-3 px-3.5 py-2.5 rounded-xl text-sm font-medium text-slate-300 hover:bg-white/[.06] hover:text-white transition; }
+    .nav-link svg { @apply w-[18px] h-[18px] opacity-80; }
+    .nav-link.active { @apply text-white bg-linear-to-r from-brand-600 to-violet-600 shadow-[0_8px_20px_-6px_rgba(99,102,241,.6)]; }
+    .nav-link.active svg { @apply opacity-100; }
+
+    /* ---------- সেগমেন্টেড টগল (বাং / EN) ---------- */
+    .seg { @apply inline-flex items-center p-1 rounded-xl bg-slate-100 dark:bg-slate-800; }
+    .seg a, .seg button { @apply px-3 py-1.5 rounded-lg text-xs font-bold text-slate-500 dark:text-slate-400; }
+    .seg .on { @apply bg-linear-to-r from-brand-600 to-violet-600 text-white shadow; }
+
+    /* ---------- অগ্রগতি বার ---------- */
+    .bar { @apply h-2.5 w-full rounded-full bg-slate-100 overflow-hidden dark:bg-white/10; }
+    .bar > span { @apply block h-full rounded-full; }
+
+    /* ---------- পেজের হেডার (প্রতিটা পেজের উপরে টাইটেল) ---------- */
+    .page-title { @apply text-2xl font-extrabold tracking-tight text-slate-900 dark:text-white; }
+
+    /* ---------- অ্যালার্ট ---------- */
+    .alert { @apply flex items-start gap-3 rounded-2xl border px-4 py-3 text-sm; }
+    .alert-success { @apply bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-500/10 dark:border-emerald-500/20 dark:text-emerald-300; }
+    .alert-error   { @apply bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-500/10 dark:border-rose-500/20 dark:text-rose-300; }
+    .alert-warn    { @apply bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-500/10 dark:border-amber-500/20 dark:text-amber-300; }
+    .alert-info    { @apply bg-brand-50 border-brand-200 text-brand-800 dark:bg-brand-500/10 dark:border-brand-500/20 dark:text-brand-200; }
+
+    /* ---------- পেজিনেশন (Laravel-এর ডিফল্ট লিংক) ---------- */
+    nav[role="navigation"] { @apply text-sm; }
+
+    /* ---------- সাইডবারের 3D আইকন টাইল ---------- */
+    .nav-ico { @apply grid place-items-center shrink-0 w-9 h-9 rounded-xl bg-white/[.06] ring-1 ring-white/[.06] transition; }
+    .nav-link:hover .nav-ico { @apply bg-white/10 scale-105; }
+    .nav-link.active .nav-ico { @apply bg-white/20 ring-white/25 shadow-inner; }
+
+    /* ---------- "অ্যাপ নিন" বাটন ---------- */
+    .get-app-btn { @apply inline-flex items-center gap-2.5 pl-1.5 pr-2 py-1.5 rounded-2xl text-white bg-linear-to-r from-indigo-600 via-violet-600 to-fuchsia-500 shadow-[0_10px_24px_-10px_rgba(139,92,246,.9)] ring-1 ring-white/20 hover:brightness-110 transition; }
+    .get-app-ico { @apply grid place-items-center w-8 h-8; }
+
+    /* ---------- ব্যানারের রং ---------- */
+    .banner-theme-violet  { @apply bg-linear-to-r from-[#6d28d9] via-[#9333ea] to-[#f97316]; }
+    .banner-theme-emerald { @apply bg-linear-to-r from-[#065f46] via-[#0f766e] to-[#14b8a6]; }
+    .banner-theme-sunset  { @apply bg-linear-to-r from-[#f97316] via-[#ec4899] to-[#8b5cf6]; }
+    .banner-theme-navy    { @apply bg-linear-to-r from-[#0b1437] via-[#1e1b6b] to-[#312e81]; }
+    .banner-theme-ocean   { @apply bg-linear-to-r from-[#0369a1] via-[#2563eb] to-[#06b6d4]; }
+    .banner-theme-rose    { @apply bg-linear-to-r from-[#be123c] via-[#e11d48] to-[#fb7185]; }
+
+    /* ---------- ড্যাশবোর্ডের উপরের স্লাইডার ব্যানার ---------- */
+    .top-banner { @apply relative overflow-hidden rounded-3xl text-white min-h-[230px] shadow-[0_24px_48px_-28px_rgba(30,27,75,.8)]; }
+    .top-banner .dots-bg { @apply pointer-events-none absolute inset-0 opacity-[.18]; background-image: radial-gradient(rgb(255 255 255 / .6) 1px, transparent 1px); background-size: 18px 18px; mask-image: linear-gradient(90deg, transparent, #000 40%, #000); }
+    .tb-pill { @apply rounded-xl bg-white/10 border border-white/20 backdrop-blur px-3 py-2 leading-tight; }
+    .tb-pill b { @apply block text-base sm:text-lg font-extrabold; }
+    .tb-pill span { @apply text-[11px] text-white/75; }
+    .tb-logo { @apply relative w-36 h-36 sm:w-44 sm:h-44 grid place-items-center; }
+    .tb-float { @apply absolute grid place-items-center w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/15 ring-1 ring-white/25 backdrop-blur shadow-xl; animation: tb-bob 5s ease-in-out infinite; }
+    .tb-float img { @apply w-9 h-9 sm:w-10 sm:h-10; }
+    .slider-dot { @apply h-2 rounded-full bg-white/40 transition-all; }
+    .slider-dot.on { @apply w-6 bg-white; }
+
+    /* ---------- 3D আইকন টাইল (স্ট্যাট কার্ড/তালিকা) ---------- */
+    .i3d-tile { @apply grid place-items-center shrink-0 w-12 h-12 rounded-2xl bg-linear-to-br from-white to-slate-100 ring-1 ring-slate-200/80 shadow-[0_8px_18px_-10px_rgba(15,23,42,.35)] dark:from-white/10 dark:to-white/[.03] dark:ring-white/10; }
+    .i3d-tile img { @apply w-8 h-8; }
+    .i3d-sm { @apply w-10! h-10! rounded-xl!; }
+    .i3d-sm img { @apply w-6! h-6!; }
+    .action-card { @apply flex items-center gap-3 rounded-2xl bg-white border border-slate-200/70 p-3.5 hover:shadow-lg hover:-translate-y-0.5 transition dark:bg-slate-900/70 dark:border-white/[.06]; }
+}
+
+/*
+| ডার্ক মোডে পুরনো ইউটিলিটি ক্লাসের রং (যেসব পেজে dark: ক্লাস নেই সেগুলোও যেন সুন্দর দেখায়)।
+*/
+.dark .bg-white { background-color: rgb(15 23 42 / .7); }
+.dark .bg-gray-50, .dark .bg-slate-50 { background-color: rgb(255 255 255 / .04); }
+.dark .bg-gray-100, .dark .bg-slate-100 { background-color: rgb(255 255 255 / .06); }
+.dark .bg-gray-200 { background-color: rgb(255 255 255 / .1); }
+.dark .text-gray-800, .dark .text-gray-900, .dark .text-slate-800, .dark .text-slate-900 { color: #f1f5f9; }
+.dark .text-gray-700, .dark .text-slate-700 { color: #cbd5e1; }
+.dark .text-gray-600, .dark .text-slate-600 { color: #a5b0c4; }
+.dark .text-gray-500, .dark .text-slate-500 { color: #8b97ad; }
+.dark .text-gray-400 { color: #6b7790; }
+.dark .border, .dark .border-t, .dark .border-b, .dark .border-gray-100, .dark .border-gray-200, .dark .border-gray-300, .dark .border-slate-100, .dark .border-slate-200 { border-color: rgb(255 255 255 / .08); }
+.dark .bg-emerald-50, .dark .bg-green-50 { background-color: rgb(16 185 129 / .1); }
+.dark .bg-red-50, .dark .bg-rose-50 { background-color: rgb(244 63 94 / .1); }
+.dark .bg-amber-50 { background-color: rgb(245 158 11 / .1); }
+.dark .bg-blue-50, .dark .bg-brand-50, .dark .bg-indigo-50 { background-color: rgb(99 102 241 / .12); }
+.dark .text-emerald-700, .dark .text-emerald-800 { color: #6ee7b7; }
+.dark .text-red-700, .dark .text-red-800, .dark .text-rose-700 { color: #fda4af; }
+.dark .text-amber-700, .dark .text-amber-800 { color: #fcd34d; }
+.dark .text-blue-700, .dark .text-brand-700, .dark .text-brand-600 { color: #a5b4fc; }
+.dark select option { background: #111827; }
+
+@keyframes tb-bob { 0%,100% { transform: translateY(0) } 50% { transform: translateY(-8px) } }
+@media (prefers-reduced-motion: reduce) { .tb-float { animation: none; } }
+
+/* হোমস্ক্রিনে ইনস্টল করা ওয়েব অ্যাপ (PWA) এর ভেতরে "অ্যাপ নিন" বাটন লুকানো */
+@media (display-mode: standalone) {
+    .get-app-wrap { display: none !important; }
+}

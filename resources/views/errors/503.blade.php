@@ -1,0 +1,7 @@
+@extends('errors.layout')
+@section('title', __('সাইট রক্ষণাবেক্ষণ চলছে'))
+@section('code', '503')
+@section('icon', 'settings')
+@section('color', 'amber')
+@section('message', __('সাইট রক্ষণাবেক্ষণ চলছে'))
+@section('hint', __('কিছুক্ষণ পর আবার আসুন।'))
