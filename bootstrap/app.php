@@ -12,6 +12,7 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
+                $middleware->trustProxies(at: '*');
         // 'role:super_admin' এভাবে রুটে ব্যবহার করার জন্য alias
         $middleware->alias([
             'role' => \App\Http\Middleware\RoleMiddleware::class,
