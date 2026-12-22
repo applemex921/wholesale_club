@@ -30,6 +30,80 @@ class IntegrationController extends AdminController
 {
     public const TABS = ['payments', 'sms', 'app', 'branding', 'rules', 'legal'];
 
+    /**
+     * v6.0: ওয়েব অ্যাপ কিট (Laravel PWA Kit .zip) টুকরো করে আপলোড।
+     * ব্রাউজার ফাইলটা ১ MB এর টুকরোয় পাঠায় → storage/app/tmp/kit-{id}.part এ জোড়া লাগে → শেষ টুকরোয় PwaKit::import।
+     * ফলে php.ini এর upload_max_filesize / post_max_size যত ছোটই হোক, কিট যত MB এরই হোক আপলোড হয়।
+     */
+    public function kitChunk(Request $request)
+    {
+        $data = $request->validate([
+            'upload_id' => ['required', 'string', 'regex:/^[A-Za-z0-9]{16,40}$/'],
+            'index' => ['required', 'integer', 'min:0'],
+            'total' => ['required', 'integer', 'min:1', 'max:4096'], // সর্বোচ্চ ~৪ GB
+            'name' => ['required', 'string', 'max:200'],
+            'chunk' => ['required', 'file', 'max:4096'],
+        ]);
+        if (strtolower(pathinfo($data['name'], PATHINFO_EXTENSION)) !== 'zip') {
+            return response()->json(['ok' => false, 'message' => __('ওয়েব অ্যাপ কিট শুধু .zip ফাইল হতে হবে।')], 422);
+        }
+        $disk = Storage::disk('local');
+        $part = 'tmp/kit-' . $data['upload_id'] . '.part';
+        $full = $disk->path($part);
+        $index = (int) $data['index'];
+        $total = (int) $data['total'];
+        if ($index >= $total) {
+            return response()->json(['ok' => false, 'message' => __('আপলোড ভুল হয়েছে, আবার চেষ্টা করুন।')], 422);
+        }
+        if ($index === 0) {
+            // পুরনো অসমাপ্ত আপলোড (১ দিনের বেশি) মুছে ফেলা
+            foreach ($disk->files('tmp') as $f) {
+                if (str_starts_with(basename($f), 'kit-') && $disk->lastModified($f) < now()->subDay()->getTimestamp()) {
+                    $disk->delete($f);
+                }
+            }
+            $disk->makeDirectory('tmp');
+            $disk->put($part, '');
+            $disk->put($part . '.next', '0');
+        }
+        // টুকরো ঠিক ক্রমে আসছে কিনা (একই টুকরো আবার এলে — নেট সমস্যায় রিট্রাই — আগেরটাই ধরা হয়)
+        $next = $disk->exists($part . '.next') ? (int) $disk->get($part . '.next') : -1;
+        if ($next < 0 || ! is_file($full)) {
+            return response()->json(['ok' => false, 'message' => __('আপলোড শুরু থেকে আবার করুন।')], 422);
+        }
+        if ($index < $next) {
+            return response()->json(['ok' => true, 'done' => false, 'next' => $next]);
+        }
+        if ($index > $next) {
+            return response()->json(['ok' => false, 'message' => __('আপলোড ভুল হয়েছে, আবার চেষ্টা করুন।')], 422);
+        }
+        $in = fopen($request->file('chunk')->getRealPath(), 'rb');
+        $out = fopen($full, 'ab');
+        stream_copy_to_stream($in, $out);
+        fclose($in);
+        fclose($out);
+        $disk->put($part . '.next', (string) ($index + 1));
+
+        if ($index + 1 < $total) {
+            return response()->json(['ok' => true, 'done' => false, 'next' => $index + 1]);
+        }
+
+        // শেষ টুকরো → কিট বসানো
+        @set_time_limit(300);
+        try {
+            $kit = PwaKit::import($full, $data['name']);
+        } catch (BusinessException $e) {
+            return response()->json(['ok' => false, 'message' => $e->getMessage()], 422);
+        } finally {
+            $disk->delete([$part, $part . '.next']);
+        }
+        Setting::set('pwa_enabled', '1');
+        ActivityLogService::log('settings.pwa_kit', null, [], ['file' => $kit['file'], 'icons' => count($kit['icons']), 'chunks' => $total]);
+        session()->flash('success', __('ওয়েব অ্যাপ কিট বসানো হয়েছে। এখন "অ্যাপ নিন" এ "ডাউনলোড অ্যাপ" দেখাবে।'));
+
+        return response()->json(['ok' => true, 'done' => true, 'message' => __('ওয়েব অ্যাপ কিট বসানো হয়েছে। এখন "অ্যাপ নিন" এ "ডাউনলোড অ্যাপ" দেখাবে।')]);
+    }
+
     public function edit(string $tab = 'payments')
     {
         abort_unless(in_array($tab, self::TABS, true), 404);
@@ -57,6 +131,10 @@ class IntegrationController extends AdminController
                 'desktop' => Setting::get('app_desktop_path') && Storage::disk('local')->exists((string) Setting::get('app_desktop_path')),
             ],
             'kit' => $tab === 'app' ? PwaKit::current() : null,
+            // MRAM SMS এর বাকি ব্যালেন্স (৫ মিনিট ক্যাশ; সার্ভারে না পৌঁছালে দেখায় না)
+            'smsBalance' => $tab === 'sms' && Gateway::sms()['driver'] === 'mram'
+                ? rescue(fn () => \Illuminate\Support\Facades\Cache::remember('mram.balance.' . md5((string) Gateway::sms()['api_key']), 300, fn () => \App\Services\Sms\MramDriver::balance((string) Gateway::sms()['api_key'])), null, false)
+                : null,
         ]);
     }
 
@@ -92,7 +170,7 @@ class IntegrationController extends AdminController
                 'app_ua_token' => ['nullable', 'string', 'max:60', 'regex:/^[A-Za-z0-9_.\-]*$/'],
                 'apk' => ['nullable', 'file', 'extensions:apk,zip,aab', 'max:204800'],
                 'desktop' => ['nullable', 'file', 'extensions:exe,msi,zip,dmg,appimage,deb', 'max:204800'],
-                'pwa_kit' => ['nullable', 'file', 'extensions:zip', 'max:51200'],
+                'pwa_kit' => ['nullable', 'file', 'extensions:zip', 'max:2097152'],
             ],
             'branding' => [
                 'company_name' => ['required', 'string', 'max:80'], 'company_tagline' => ['nullable', 'string', 'max:120'],
@@ -247,6 +325,7 @@ class IntegrationController extends AdminController
                 'sslcommerz' => $this->testSslc(),
                 'aamarpay' => $this->testAamarpay(),
                 'shurjopay' => $this->testShurjopay(),
+                'paystation' => $this->testPaystation(),
                 'stripe' => $this->testStripe(),
                 default => abort(404),
             };
@@ -338,5 +417,23 @@ class IntegrationController extends AdminController
         $res = Http::timeout(20)->acceptJson()->post($c['base_url'] . '/api/get_token', ['username' => $c['username'], 'password' => $c['password']]);
 
         return $res->json('token') ? [true, __('shurjoPay সংযোগ সফল।')] : [false, __('shurjoPay সংযোগ ব্যর্থ:') . ' ' . ($res->json('message') ?? $res->status())];
+    }
+
+    /** PayStation: ৳১০ এর একটা টেস্ট পেমেন্ট লিংক বানিয়ে দেখে (কোনো টাকা কাটে না, লিংকটা কেউ খোলে না) */
+    private function testPaystation(): array
+    {
+        $c = Gateway::paystation();
+        if (! ($c['merchant_id'] && $c['password'])) {
+            return [false, __('Merchant ID ও Password দিন।')];
+        }
+        $res = (new \App\Services\Gateways\PaystationGateway())->initiate([
+            'invoice_number' => 'WCTEST' . now()->format('YmdHis') . random_int(100, 999),
+            'payment_amount' => '10', 'cust_name' => 'Connection Test', 'cust_phone' => '01700000000',
+            'cust_email' => 'test@example.com', 'callback_url' => url('/'), 'checkout_items' => 'connection test',
+        ]);
+
+        return $res->json('payment_url')
+            ? [true, __('PayStation সংযোগ সফল।') . ($c['sandbox'] ? ' (Sandbox)' : '')]
+            : [false, __('PayStation সংযোগ ব্যর্থ:') . ' ' . mb_substr((string) ($res->json('message') ?? $res->status()), 0, 200)];
     }
 }

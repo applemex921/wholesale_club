@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
 use Illuminate\Support\Facades\Storage;
 
-/** প্রোডাক্ট। দাম সব দোকানদারের জন্য এক (ক্রেডিটেও একই দাম)। */
+/** প্রোডাক্ট। দাম সব দোকানদারের জন্য এক (ক্রেডিটেও একই দাম); v6.0: সাধারণ কাস্টমারের দাম আলাদা হতে পারে (customer_price)। */
 class Product extends Model
 {
     use HasAreaTargets;
@@ -17,9 +17,9 @@ class Product extends Model
     /** Phase 1: সব ডাটা বাংলাদেশের (countries.id = 1) */
     protected $attributes = ['country_id' => 1];
 
-    protected $fillable = ['country_id', 'category_id', 'name', 'sku', 'description', 'image', 'price', 'compare_price', 'discount_percent', 'unit', 'min_order_qty', 'qty_step', 'status', 'delivery_days_cash', 'delivery_days_credit', 'created_by', 'shop_id', 'cost_price', 'supplier_id', 'supplier_price', 'area_scope'];
+    protected $fillable = ['country_id', 'category_id', 'name', 'sku', 'description', 'image', 'price', 'compare_price', 'discount_percent', 'unit', 'min_order_qty', 'qty_step', 'status', 'delivery_days_cash', 'delivery_days_credit', 'created_by', 'shop_id', 'cost_price', 'supplier_id', 'supplier_price', 'area_scope', 'audience', 'customer_price'];
 
-    protected $casts = ['price' => 'decimal:2', 'compare_price' => 'decimal:2', 'discount_percent' => 'decimal:2', 'cost_price' => 'decimal:2', 'supplier_price' => 'decimal:2'];
+    protected $casts = ['price' => 'decimal:2', 'compare_price' => 'decimal:2', 'discount_percent' => 'decimal:2', 'cost_price' => 'decimal:2', 'supplier_price' => 'decimal:2', 'customer_price' => 'decimal:2'];
 
     public function category()
     {
@@ -57,14 +57,44 @@ class Product extends Model
         return $urls;
     }
 
+    /** v6.0: কাকে দেখাবে — সবাই / শুধু দোকানদার / শুধু সাধারণ কাস্টমার */
+    public const AUDIENCES = ['all', 'shop', 'customer'];
+
+    public static function audienceLabels(): array
+    {
+        return ['all' => __('সবাই (দোকানদার + সাধারণ কাস্টমার)'), 'shop' => __('শুধু দোকানদার'), 'customer' => __('শুধু সাধারণ কাস্টমার')];
+    }
+
+    /** এই ক্রেতার (দোকানদার / সাধারণ কাস্টমার) জন্য যে প্রোডাক্ট দেখাবে */
+    public function scopeForBuyer($q, ?string $type = null)
+    {
+        return $q->whereIn('audience', ['all', $type ?? \App\Support\Buyer::type()]);
+    }
+
+    public function visibleTo(?string $type = null): bool
+    {
+        return in_array($this->audience ?: 'all', ['all', $type ?? \App\Support\Buyer::type()], true);
+    }
+
+    /** ছাড়ের আগের দাম: সাধারণ কাস্টমারের আলাদা দাম থাকলে সেটা, নাহলে দোকানদারের দাম */
+    public function basePrice(?string $type = null): string
+    {
+        $type ??= \App\Support\Buyer::type();
+        if ($type === \App\Support\Buyer::CUSTOMER && $this->customer_price !== null && (float) $this->customer_price > 0) {
+            return (string) $this->customer_price;
+        }
+
+        return (string) $this->price;
+    }
+
     /**
-     * দোকানদার যে দামে কিনবে = দাম − ছাড় % (পয়সায় রাউন্ড)।
-     * অর্ডার, কার্ট, চেকআউট, কুপন — সব জায়গায় এই দাম ব্যবহার হয়।
+     * ক্রেতা যে দামে কিনবে = দাম − ছাড় % (পয়সায় রাউন্ড)। v6.0: সাধারণ কাস্টমারের দাম আলাদা হতে পারে।
+     * অর্ডার, কার্ট, চেকআউট, কুপন — সব জায়গায় এই দাম ব্যবহার হয়। $type না দিলে এখনকার ক্রেতার ধরন (App\Support\Buyer)।
      */
-    public function salePrice(): string
+    public function salePrice(?string $type = null): string
     {
         $pct = (float) $this->discount_percent;
-        $paisa = \App\Support\Money::toPaisa($this->price);
+        $paisa = \App\Support\Money::toPaisa($this->basePrice($type));
         if ($pct > 0) {
             $paisa = (int) round($paisa * (100 - min($pct, 100)) / 100);
         }
@@ -73,13 +103,14 @@ class Product extends Model
     }
 
     /** কেটে দেখানোর আগের দাম (ছাড় থাকলে আসল দাম, নাহলে compare_price) */
-    public function originalPrice(): ?string
+    public function originalPrice(?string $type = null): ?string
     {
+        $base = $this->basePrice($type);
         if ((float) $this->discount_percent > 0) {
-            return (string) $this->price;
+            return $base;
         }
 
-        return $this->compare_price && (float) $this->compare_price > (float) $this->price ? (string) $this->compare_price : null;
+        return $this->compare_price && (float) $this->compare_price > (float) $base ? (string) $this->compare_price : null;
     }
 
     /** কার্ডে দেখানোর ছাড় % (ছাড় বা compare_price থেকে) */
@@ -90,7 +121,7 @@ class Product extends Model
         }
         $orig = $this->originalPrice();
 
-        return $orig ? (int) round((1 - (float) $this->price / (float) $orig) * 100) : 0;
+        return $orig ? (int) round((1 - (float) $this->basePrice() / (float) $orig) * 100) : 0;
     }
 
     /** কে প্রোডাক্টটা যোগ করেছে (শপ ম্যানেজার হলে শুধু সে-ই এডিট করতে পারে) */

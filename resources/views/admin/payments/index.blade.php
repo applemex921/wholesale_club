@@ -5,7 +5,7 @@
 <form class="card grid grid-cols-2 lg:grid-cols-7 gap-2">
     <input name="q" value="{{ request('q') }}" class="input lg:col-span-2" placeholder="{{ __('tran_id / নাম / মোবাইল') }}">
     <select name="status" class="input"><option value="">{{ __('সব স্ট্যাটাস') }}</option>@foreach (['initiated', 'success', 'failed', 'cancelled'] as $s)<option value="{{ $s }}" @selected(request('status') === $s)>{{ __('status.' . $s) }}</option>@endforeach</select>
-    <select name="gateway" class="input"><option value="">{{ __('সব গেটওয়ে') }}</option>@foreach (['bkash', 'nagad', 'sslcommerz', 'aamarpay', 'shurjopay', 'card', 'stripe', 'wallet', 'manual'] as $s)<option value="{{ $s }}" @selected(request('gateway') === $s)>{{ \App\Support\GatewayCatalog::label($s) }}</option>@endforeach</select>
+    <select name="gateway" class="input"><option value="">{{ __('সব গেটওয়ে') }}</option>@foreach (['bkash', 'nagad', 'sslcommerz', 'aamarpay', 'shurjopay', 'paystation', 'card', 'stripe', 'wallet', 'manual'] as $s)<option value="{{ $s }}" @selected(request('gateway') === $s)>{{ \App\Support\GatewayCatalog::label($s) }}</option>@endforeach</select>
     <select name="purpose" class="input"><option value="">{{ __('সব উদ্দেশ্য') }}</option>@foreach (['wallet_topup', 'installment', 'order'] as $s)<option value="{{ $s }}" @selected(request('purpose') === $s)>{{ __('status.' . $s) }}</option>@endforeach</select>
     <input type="date" name="from" value="{{ request('from') }}" class="input"><input type="date" name="to" value="{{ request('to') }}" class="input">
     <button class="btn-primary">{{ __('ফিল্টার') }}</button>

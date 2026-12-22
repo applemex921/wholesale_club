@@ -32,6 +32,7 @@ class ProductController extends AdminController
             ->when($request->q, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")->orWhere('sku', 'like', "%{$s}%")))
             ->when($request->category_id, fn ($q, $c) => $q->where('category_id', $c))
             ->when($request->status, fn ($q, $s) => $q->where('status', $s))
+            ->when(in_array($request->audience, Product::AUDIENCES, true), fn ($q) => $q->where('audience', $request->audience))
             ->latest('id')->paginate(20)->withQueryString();
         $categories = Category::orderBy('name')->get();
 
@@ -42,7 +43,7 @@ class ProductController extends AdminController
     {
         $this->guardManager();
 
-        return view('admin.products.form', ['product' => new Product(['status' => 'active', 'unit' => 'pcs', 'area_scope' => 'all']), 'categories' => Category::orderBy('name')->get(), 'shops' => $this->stockShops()] + $this->v5Data());
+        return view('admin.products.form', ['product' => new Product(['status' => 'active', 'unit' => 'pcs', 'area_scope' => 'all', 'audience' => request('audience', 'all')]), 'categories' => Category::orderBy('name')->get(), 'shops' => $this->stockShops()] + $this->v5Data());
     }
 
     public function store(ProductRequest $request, \App\Services\StockService $stock)
@@ -172,6 +173,8 @@ class ProductController extends AdminController
             $data['cost_price'] = null;
         }
         $data['discount_percent'] = (float) ($data['discount_percent'] ?? 0);
+        $data['audience'] = in_array($data['audience'] ?? 'all', Product::AUDIENCES, true) ? ($data['audience'] ?? 'all') : 'all';
+        $data['customer_price'] = isset($data['customer_price']) && $data['customer_price'] !== '' && (float) $data['customer_price'] > 0 ? $data['customer_price'] : null;
         $data['min_order_qty'] = (int) ($data['min_order_qty'] ?? 1) ?: 1;
         $data['qty_step'] = (int) ($data['qty_step'] ?? 1) ?: 1;
         foreach (['delivery_days_cash', 'delivery_days_credit'] as $k) {

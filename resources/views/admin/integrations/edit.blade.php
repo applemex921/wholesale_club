@@ -149,6 +149,7 @@
             @php
                 $providers = [
                     'log' => [__('টেস্ট মোড'), __('আসল SMS যায় না')],
+                    'mram' => ['MRAM SMS', 'msg.mram.com.bd'],
                     'bulksmsbd' => ['BulkSMSBD', 'bulksmsbd.net'],
                     'smsnetbd' => ['Alpha SMS', 'sms.net.bd'],
                     'greenweb' => ['Greenweb', 'greenweb.com.bd'],
@@ -157,6 +158,7 @@
                     'custom' => [__('অন্য যেকোনো'), 'MiMSMS, Muthofun, ElitBuzz…'],
                 ];
                 $help = [
+                    'mram' => __('msg.mram.com.bd এ লগইন → Developers → API থেকে API Key কপি করে বসান। Sender ID অনুমোদিত হলে দিন (না দিলে ডিফল্ট)। SMS না গেলে SMS লগে কোড দেখুন: 1007 = ব্যালেন্স নেই, 1016 = সার্ভারের IP অনুমোদিত না (MRAM সাপোর্টে IP দিন), 1002 = Sender ID ভুল।'),
                     'bulksmsbd' => __('bulksmsbd.net এ অ্যাকাউন্ট → API Key ও অনুমোদিত Sender ID নিন। জরুরি: Phone Book → IP White List “disabled” করুন, নাহলে SMS যাবে না।'),
                     'smsnetbd' => __('sms.net.bd (Alpha SMS) এ অ্যাকাউন্ট → API থেকে API Key নিন। Sender ID ঐচ্ছিক (অনুমোদিত থাকলে দিন)।'),
                     'greenweb' => __('greenweb.com.bd → SMS প্যানেল থেকে Token নিন এবং API Key ঘরে বসান।'),
@@ -221,6 +223,7 @@
                 <p class="text-xs text-slate-500">{{ __('আগে সেভ করুন, তারপর নিজের নম্বরে টেস্ট করুন। SMS না গেলে') }} <a href="{{ route('admin.sms-logs.index') }}" class="link-more">{{ __('SMS লগ') }}</a> {{ __('এ প্রোভাইডারের উত্তর দেখুন।') }}</p>
                 <div class="flex gap-2"><input form="sms-test" name="phone" class="input" placeholder="01XXXXXXXXX" required pattern="01[3-9][0-9]{8}"><button form="sms-test" class="btn-primary">{{ __('পাঠান') }}</button></div>
                 <div class="text-xs text-slate-500 border-t border-slate-100 dark:border-white/5 pt-3">{{ __('বর্তমান প্রোভাইডার:') }} <b>{{ $sms['driver'] }}</b></div>
+                @if ($smsBalance)<div class="text-xs text-slate-500">{{ __('SMS ব্যালেন্স:') }} <b class="text-emerald-600">{{ $smsBalance }}</b></div>@endif
             </div>
         </div>
         <div class="card space-y-4">
@@ -234,7 +237,7 @@
                     </div>
                 @endforeach
             </div>
-            <div class="text-xs text-slate-500">{{ __('প্লেসহোল্ডার:') }} <code>{code} {order} {amount} {status} {voucher} {daily} {due} {remaining} {receipt} {link} {count} {reason} {company}</code></div>
+            <div class="text-xs text-slate-500">{{ __('প্লেসহোল্ডার:') }} <code>{code} {name} {order} {amount} {status} {voucher} {daily} {due} {remaining} {receipt} {link} {count} {reason} {date} {total} {company}</code></div>
         </div>
     @endif
 
@@ -250,7 +253,7 @@
         <div class="grid xl:grid-cols-3 gap-5">
             <div class="card space-y-4 relative overflow-hidden" id="pwa-kit">
                 <div class="absolute inset-x-0 top-0 h-1 bg-linear-to-r from-violet-500 to-fuchsia-600"></div>
-                <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-2xl grid place-items-center bg-linear-to-br from-violet-500 to-fuchsia-600"><x-i3d name="sparkles" class="w-9 h-9" /></span><div><h2 class="card-title">{{ __('ওয়েব অ্যাপ কিট (Laravel PWA Kit .zip)') }}</h2><p class="card-sub">{{ __('ল্যাপটপ, কম্পিউটার, আইফোন ও সব ফোনে “অ্যাপ ইনস্টল করুন” চাপলেই অ্যাপের মতো ইনস্টল হবে') }}</p></div></div>
+                <div class="flex items-center gap-3"><span class="w-12 h-12 rounded-2xl grid place-items-center bg-linear-to-br from-violet-500 to-fuchsia-600"><x-i3d name="sparkles" class="w-9 h-9" /></span><div><h2 class="card-title">{{ __('ওয়েব অ্যাপ কিট (Laravel PWA Kit .zip)') }}</h2><p class="card-sub">{{ __('“অ্যাপ নিন” এ “ডাউনলোড অ্যাপ” চাপলেই যেকোনো ডিভাইসে অ্যাপের মতো ইনস্টল হবে') }}</p></div></div>
                 @if ($kit)
                     <div class="flex items-center gap-3 rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 p-3">
                         <img src="{{ route('app.icon', collect($kit['icons'])->last()['path']) }}" alt="" class="w-12 h-12 rounded-xl object-contain">
@@ -260,12 +263,19 @@
                     </div>
                     <label class="flex items-center gap-2 text-sm"><input type="checkbox" name="remove_pwa_kit" value="1" class="check"> {{ __('কিটটি মুছে ফেলুন (ডিফল্ট আইকনে ফেরত)') }}</label>
                 @endif
-                <div x-data="filePreview()">
-                    <label class="flex items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 px-4 py-5 cursor-pointer hover:border-brand-400">
+                {{-- v6.0: যত বড় কিটই হোক — ১ MB করে টুকরো আপলোড, অগ্রগতির বার, শেষে নিজে থেকে বসে যায় --}}
+                <div x-data="kitUpload(@js(['url' => route('admin.integrations.kit-chunk'), 'tooBig' => __('ফাইলটা .zip হতে হবে।'), 'fail' => __('আপলোড হয়নি। নেট দেখে আবার চেষ্টা করুন।')]))" class="space-y-2">
+                    <label class="flex items-center gap-3 rounded-2xl border-2 border-dashed border-slate-300 dark:border-white/15 px-4 py-5 cursor-pointer hover:border-brand-400" :class="busy && 'pointer-events-none opacity-70'">
                         <x-icon name="upload" class="w-6 h-6 text-brand-600" />
-                        <span class="text-sm"><span class="font-semibold" x-text="name || @js(__('PWA Kit .zip ফাইল বাছাই করুন (সর্বোচ্চ ৫০ MB)'))"></span></span>
-                        <input type="file" name="pwa_kit" accept=".zip,application/zip" class="sr-only" @change="pick">
+                        <span class="text-sm"><span class="font-semibold" x-text="name || @js(__('PWA Kit .zip ফাইল বাছাই করুন (যত MB এরই হোক)'))"></span></span>
+                        <input type="file" accept=".zip,application/zip,application/x-zip-compressed" class="sr-only" @change="pick" x-ref="file">
                     </label>
+                    <div x-show="busy || pct > 0" x-cloak class="space-y-1">
+                        <div class="h-2.5 rounded-full bg-slate-100 dark:bg-white/10 overflow-hidden"><div class="h-full rounded-full bg-linear-to-r from-violet-500 to-fuchsia-600 transition-all" :style="'width:' + pct + '%'"></div></div>
+                        <div class="flex justify-between text-xs text-slate-500"><span x-text="status"></span><span x-text="pct + '%'"></span></div>
+                    </div>
+                    <div x-show="error" x-cloak class="err" x-text="error"></div>
+                    <div x-show="done" x-cloak class="text-sm font-semibold text-emerald-600" x-text="done"></div>
                     @error('pwa_kit')<div class="err">{{ $message }}</div>@enderror
                 </div>
                 <p class="text-xs text-slate-500">{{ __('zip এর ভেতরের আইকন (192, 512, maskable, iOS 180), manifest ও .well-known/assetlinks.json নিজে থেকে বসে যায়। zip টা কাউকে ডাউনলোড করতে দেওয়া হয় না, আর ভেতরের sw.js / APK নেওয়া হয় না।') }}</p>

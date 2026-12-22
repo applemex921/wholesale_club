@@ -4,7 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 
-/** একটি পেমেন্ট: gateway = sslcommerz / bkash / nagad / aamarpay / shurjopay / card (ব্যাংক MPGS) / manual / wallet */
+/** একটি পেমেন্ট: gateway = sslcommerz / bkash / nagad / aamarpay / shurjopay / paystation / card (ব্যাংক MPGS) / manual / wallet */
 class Payment extends Model
 {
     protected $fillable = [

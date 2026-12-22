@@ -242,6 +242,57 @@ Alpine.data('checkoutPage', (o) => ({
 /**
  * ছোট হেল্পার: ফাইল বাছাই করলে নাম ও ছবির প্রিভিউ দেখানো (পেমেন্ট প্রুফ, ব্যানার, লোগো)।
  */
+/**
+ * v6.0: ওয়েব অ্যাপ কিট টুকরো করে আপলোড (admin সেটআপ → অ্যাপ ডাউনলোড)
+ * ১ MB করে পাঠায় (XAMPP এর ডিফল্ট ২ MB আপলোড সীমার নিচে), প্রতিটা টুকরো ৩ বার পর্যন্ত আবার চেষ্টা করে।
+ */
+Alpine.data('kitUpload', (o) => ({
+    name: '', pct: 0, busy: false, error: '', done: '', status: '',
+    async pick(e) {
+        const f = e.target.files[0];
+        if (!f) return;
+        this.error = ''; this.done = '';
+        if (!/\.zip$/i.test(f.name)) { this.error = o.tooBig; return; }
+        this.name = f.name + ' (' + (f.size / 1048576).toFixed(1) + ' MB)';
+        const size = 1024 * 1024;
+        const total = Math.max(1, Math.ceil(f.size / size));
+        const id = Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('');
+        const token = document.querySelector('meta[name=csrf-token]')?.content || '';
+        this.busy = true; this.pct = 0;
+        try {
+            for (let i = 0; i < total; i++) {
+                const fd = new FormData();
+                fd.append('upload_id', id); fd.append('index', i); fd.append('total', total); fd.append('name', f.name);
+                fd.append('chunk', f.slice(i * size, (i + 1) * size), 'chunk.bin');
+                let res = null, json = null;
+                for (let t = 0; t < 3; t++) {
+                    try {
+                        res = await fetch(o.url, { method: 'POST', body: fd, headers: { 'X-CSRF-TOKEN': token, 'Accept': 'application/json' }, credentials: 'same-origin' });
+                        json = await res.json().catch(() => null);
+                        if (res.ok || res.status === 422) break;
+                    } catch (err) { /* নেট সমস্যা → আবার */ }
+                    await new Promise((r) => setTimeout(r, 1500));
+                }
+                if (!res || !res.ok || !json || !json.ok) {
+                    throw new Error((json && (json.message || (json.errors && Object.values(json.errors)[0][0]))) || o.fail);
+                }
+                this.pct = Math.min(100, Math.round(((i + 1) / total) * 100));
+                this.status = (i + 1 < total) ? ((i + 1) + ' / ' + total + ' MB') : '…';
+                if (json.done) {
+                    this.done = json.message;
+                    setTimeout(() => window.location.reload(), 900);
+                }
+            }
+        } catch (err) {
+            this.error = err.message || o.fail;
+            this.pct = 0;
+        } finally {
+            this.busy = false;
+            if (this.$refs.file) this.$refs.file.value = '';
+        }
+    },
+}));
+
 Alpine.data('filePreview', () => ({
     name: '',
     url: '',

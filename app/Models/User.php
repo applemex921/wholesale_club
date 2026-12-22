@@ -32,7 +32,7 @@ class User extends Authenticatable
     protected $attributes = ['country_id' => 1];
 
     protected $fillable = [
-        'country_id', 'role', 'supervisor_id', 'field_area', 'district_id', 'upazila_id', 'name', 'phone', 'email', 'password', 'status', 'locale', 'phone_verified_at', 'last_login_at', 'failed_login_count', 'locked_until',
+        'country_id', 'role', 'supervisor_id', 'field_area', 'district_id', 'upazila_id', 'name', 'phone', 'email', 'password', 'status', 'locale', 'phone_verified_at', 'last_login_at', 'failed_login_count', 'locked_until', 'account_type',
     ];
 
     protected $hidden = ['password', 'remember_token'];
@@ -102,6 +102,23 @@ class User extends Authenticatable
     public function isShopkeeper(): bool
     {
         return $this->role === self::ROLE_SHOPKEEPER;
+    }
+
+    /** v6.0: সাধারণ কাস্টমার (role = shopkeeper, account_type = customer) — দোকানদারের মতোই কেনে, দাম/প্রোডাক্ট/ক্রেডিট সেটিং আলাদা */
+    public function isCustomer(): bool
+    {
+        return $this->isShopkeeper() && $this->account_type === \App\Support\Buyer::CUSTOMER;
+    }
+
+    /** "দোকানদার" / "সাধারণ কাস্টমার" */
+    public function accountTypeLabel(): string
+    {
+        return \App\Support\Buyer::label($this->account_type);
+    }
+
+    public function kycRequests()
+    {
+        return $this->hasMany(KycRequest::class);
     }
 
     public function isZonalManager(): bool

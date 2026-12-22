@@ -25,7 +25,9 @@ class CartService
         $stocks = ShopStock::where('shop_id', $shopId)->whereIn('product_id', $items->pluck('product_id'))->get()
             ->mapWithKeys(fn ($s) => [$s->product_id => $s->available()]);
 
-        return $items->filter(fn ($i) => $i->product && $i->product->status === 'active')->map(function (CartItem $item) use ($stocks) {
+        $type = $user->account_type;
+
+        return $items->filter(fn ($i) => $i->product && $i->product->status === 'active' && $i->product->visibleTo($type))->map(function (CartItem $item) use ($stocks, $type) {
             $stock = (int) ($stocks[$item->product_id] ?? 0);
 
             return (object) [
@@ -34,7 +36,7 @@ class CartService
                 'qty' => $item->qty,
                 'stock' => $stock,
                 'ok' => $item->qty <= $stock,
-                'line_total' => Money::fromPaisa(Money::toPaisa($item->product->salePrice()) * $item->qty),
+                'line_total' => Money::fromPaisa(Money::toPaisa($item->product->salePrice($type)) * $item->qty),
             ];
         })->values();
     }
@@ -62,7 +64,7 @@ class CartService
 
             return;
         }
-        $product = Product::where('status', 'active')->find($productId);
+        $product = Product::where('status', 'active')->forBuyer($user->account_type)->find($productId);
         $stock = (int) ShopStock::where('shop_id', $user->profile?->shop_id)->where('product_id', $productId)->first()?->available();
         if (! $product || $stock <= 0) {
             throw new BusinessException(__('এই প্রোডাক্ট আপনার শপে নেই।'));

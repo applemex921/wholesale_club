@@ -21,7 +21,7 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen" x-data="{ menu: false }" :class="menu && 'overflow-hidden lg:overflow-auto'">
+<body class="min-h-screen pb-24 lg:pb-0" x-data="{ menu: false }" :class="menu && 'overflow-hidden lg:overflow-auto'">
 @php
     $u = auth()->user();
     $isAdmin = $u->isAdmin();
@@ -64,7 +64,7 @@
 {{-- ===================== মূল অংশ ===================== --}}
 <div class="lg:pl-[268px] min-h-screen flex flex-col">
     <header class="sticky top-0 z-20 bg-white/80 dark:bg-canvas-dark/80 backdrop-blur-xl border-b border-slate-200/70 dark:border-white/[.06]">
-        <div class="h-[72px] px-4 sm:px-6 lg:px-8 flex items-center gap-3">
+        <div class="h-[72px] px-4 sm:px-6 lg:px-8 flex items-center gap-1.5 sm:gap-3">
             <button class="btn-icon lg:hidden" @click="menu = true"><x-icon name="menu" /></button>
 
             {{-- সার্চ (দোকানদার / অর্ডার / প্রোডাক্ট) --}}
@@ -83,7 +83,7 @@
                 </span>
             @endif
             @feature('mg.get_app') @include('partials.get-app') @endfeature
-            @feature('mg.lang_toggle') @include('partials.lang-toggle', ['class' => 'hidden sm:inline-flex']) @endfeature
+            @feature('mg.lang_toggle') @include('partials.lang-toggle') @endfeature
             @feature('mg.dark_mode') @include('partials.theme-toggle') @endfeature
             @feature('mg.notifications') @include('partials.notifications') @endfeature
 
@@ -118,5 +118,28 @@
     </main>
     @include('partials.footer')
 </div>
+
+{{-- v6.0: ফোনে নিচের ভাসমান বার (অ্যাডমিন / শপ ম্যানেজার): ড্যাশ · দোকানদার · [+ প্রোডাক্ট] · পেমেন্ট · রিপোর্ট --}}
+@unless ($isField)
+@php
+    $mNav = array_values(array_filter([
+        ['admin.dashboard', __('ড্যাশ'), 'layout-dashboard', null],
+        ['admin.shopkeepers.index', __('দোকানদার'), 'store', 'mg.shopkeepers'],
+        ['admin.products.create', __('প্রোডাক্ট'), 'plus', $isAdmin ? null : 'mg.product_add'],
+        ['admin.orders.index', __('অর্ডার'), 'clipboard-list', 'mg.orders'],
+        ['admin.reports.index', __('রিপোর্ট'), 'trending-up', 'mg.reports'],
+    ], fn ($i) => ! $i[3] || \App\Support\Features::on($i[3])));
+@endphp
+<nav class="m-nav lg:hidden" style="grid-template-columns: repeat({{ count($mNav) }}, minmax(0, 1fr))" aria-label="{{ __('মেনু') }}">
+    @foreach ($mNav as [$route, $label, $icon])
+        @php $on = request()->routeIs($route) || ($route !== 'admin.dashboard' && $route !== 'admin.products.create' && request()->routeIs(\Illuminate\Support\Str::beforeLast($route, '.') . '.*')); @endphp
+        @if ($icon === 'plus')
+            <a href="{{ route($route) }}" aria-label="{{ __('নতুন প্রোডাক্ট') }}"><span class="bubble gold"><x-icon name="plus" /></span></a>
+        @else
+            <a href="{{ route($route) }}" class="{{ $on ? 'on' : '' }}"><x-icon :name="$icon" />{{ $label }}</a>
+        @endif
+    @endforeach
+</nav>
+@endunless
 </body>
 </html>

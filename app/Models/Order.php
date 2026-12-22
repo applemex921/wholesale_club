@@ -151,6 +151,7 @@ class Order extends Model
 
         return match ($this->payment_type) {
             'wallet' => __('মেইন ব্যালেন্স (ওয়ালেট)'),
+            'reward' => __('রিওয়ার্ড ব্যালেন্স'),
             'credit' => __('ক্রেডিট (কিস্তি)'),
             'manual' => __('ম্যানুয়াল পেমেন্ট (TrxID)'),
             default => __('অনলাইন পেমেন্ট') . ($gw ? ' · ' . \App\Support\GatewayCatalog::label($gw->gateway, $gw->card_gateway_id) : ''),

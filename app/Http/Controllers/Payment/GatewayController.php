@@ -9,7 +9,7 @@ use App\Services\PaymentService;
 use Illuminate\Http\Request;
 
 /**
- * নগদ, aamarPay, shurjoPay ও ব্যাংক কার্ড (MPGS) থেকে ফেরার রুট।
+ * নগদ, aamarPay, shurjoPay, PayStation ও ব্যাংক কার্ড (MPGS) থেকে ফেরার রুট।
  * প্রতিটিতে গেটওয়ের সার্ভারকে আবার জিজ্ঞেস করে (verify API) তবেই টাকা যোগ হয় — PaymentService::applyResult()।
  */
 class GatewayController extends Controller
@@ -29,6 +29,22 @@ class GatewayController extends Controller
     public function shurjopay(Request $request, string $tran, PaymentService $payments)
     {
         return $this->result($payments->shurjopayReturn($tran));
+    }
+
+    /** PayStation থেকে ফেরা (?status=Successful|Failed|Canceled&invoice_number=..&trx_id=..) */
+    public function paystation(Request $request, string $tran, PaymentService $payments)
+    {
+        $status = strtolower((string) $request->input('status'));
+
+        return $this->result($payments->paystationReturn($tran, $request->all()), in_array($status, ['canceled', 'cancelled'], true) ? 'cancel' : null);
+    }
+
+    /** PayStation IPN (সফল লেনদেনে PayStation সার্ভার থেকে JSON POST) — 2xx না পেলে PayStation আবার পাঠায় */
+    public function paystationIpn(Request $request, PaymentService $payments)
+    {
+        $payment = $payments->paystationReturn((string) $request->input('invoice_number'), $request->only(['invoice_number', 'trx_status', 'trx_id', 'trx_amount', 'payment_method']), true);
+
+        return response()->json(['received' => true, 'status' => $payment?->status]);
     }
 
     /** ব্যাংকের কার্ড পেমেন্ট পেজ খোলার জন্য আমাদের ছোট পেজ (ব্যাংকের checkout.min.js) */

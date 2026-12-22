@@ -82,9 +82,35 @@ class DemoSeeder extends Seeder
         }
 
         // ----- দোকানদার -----
+        // ----- v6.0: সাধারণ কাস্টমারের দাম ও শুধু-কাস্টমার / শুধু-দোকানদার প্রোডাক্ট -----
+        foreach (['SUGAR-1' => 145, 'OIL-5L' => 960, 'ATTA-10' => 700] as $sku => $cp) {
+            Product::where('sku', $sku)->whereNull('customer_price')->update(['customer_price' => $cp]);
+        }
+        Product::whereIn('sku', ['COLA-CTN', 'BISC-CTN', 'PASTE-CTN'])->update(['audience' => 'shop']); // কার্টন — শুধু দোকানদার
+        foreach ([['FAMILY-PACK', 'Family Grocery Pack', $food, 1850], ['SOAP-3', 'Bath Soap (3 pcs)', $care, 150]] as [$sku, $name, $cat, $price]) {
+            $p = Product::firstOrCreate(['sku' => $sku], ['name' => $name, 'category_id' => $cat->id, 'price' => $price, 'unit' => 'pcs', 'audience' => 'customer',
+                'description' => 'For general customers. Delivered from your nearest shop.']);
+            $this->productImages($p);
+            if (! $p->stocks()->exists()) {
+                $stock->stockIn($shop1->id, $p->id, 60, 'Opening stock', ['unit_cost' => round($price * 0.85), 'supplier' => 'Dhaka Wholesale Market', 'invoice_no' => 'INV-' . $sku]);
+            }
+        }
+
         $sk1 = $this->shopkeeper('01911111111', 'Abul Kalam', 'Kalam Store', $savar, $shop1, 'approved', '1990123456789');
         $sk2 = $this->shopkeeper('01922222222', 'Jasim Uddin', 'Jasim Traders', $dhamrai, $shop2, 'approved', '1985987654321');
         $this->shopkeeper('01933333333', 'New Shopkeeper', 'New Store', $savar, $shop1, 'pending', '1999111122223');
+
+        // v6.0: সাধারণ কাস্টমার (OTP লগইন; পাসওয়ার্ড cust12345), NID জমা দিয়েছে — অ্যাডমিন অনুমোদনের অপেক্ষায়
+        $cust = User::firstOrCreate(['phone' => '01977777777'], ['name' => 'Rahima Begum', 'role' => 'shopkeeper', 'account_type' => 'customer',
+            'password' => 'cust12345', 'status' => 'active', 'phone_verified_at' => now()]);
+        ShopkeeperProfile::firstOrCreate(['user_id' => $cust->id], ['business_name' => 'Rahima Begum', 'owner_name' => 'Rahima Begum', 'address' => 'House 12, Savar',
+            'division_id' => $savar->district->division_id, 'district_id' => $savar->district_id, 'upazila_id' => $savar->id, 'shop_id' => $shop1->id,
+            'verification_status' => 'approved', 'verified_at' => now()]);
+        if (! \App\Models\KycRequest::where('user_id', $cust->id)->exists()) {
+            [$nidImg] = $this->fakePhotoAndSignature();
+            \App\Models\KycRequest::create(['user_id' => $cust->id, 'nid_no' => '1995777788889', 'nid_hash' => ShopkeeperProfile::nidHash('1995777788889'),
+                'nid_front_path' => $nidImg, 'requested_limit' => 5000, 'status' => 'pending']);
+        }
 
         if ($sk1->orders()->exists()) {
             return; // আগে একবার চালানো হয়েছে
@@ -133,6 +159,13 @@ class DemoSeeder extends Seeder
         $sk3 = User::where('phone', '01933333333')->first();
         $fv3 = $field->request($sk3, 'manager', 2000);
         $field->assign($fv3, $fo2, $fm, today()->addDays(2)->toDateString(), 'Check the trade license.');
+        // v6.0: সাধারণ কাস্টমার NID জমা দিয়েছেন → ফিল্ড অফিসার পরিদর্শনে গিয়ে আসল NID মিলিয়ে নেবেন
+        if (! $field->openFor($cust)) {
+            $fvc = $field->request($cust, 'kyc', 5000, 'NID যাচাই: আসল NID কার্ড দেখে জমা দেওয়া ছবি ও নম্বর মিলিয়ে নিন।');
+            if ($fvc->status === 'requested') {
+                $field->assign($fvc, $fo1, $fm, today()->addDay()->toDateString());
+            }
+        }
 
         $credit = app(CreditService::class);
 
@@ -332,6 +365,7 @@ class DemoSeeder extends Seeder
             'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => $upazila->id,
             'shop_id' => $shop->id, 'verification_status' => $status, 'nid_hash' => ShopkeeperProfile::nidHash($nid),
             'verified_at' => $status === 'approved' ? now() : null,
+            'nid_verified_at' => $status === 'approved' ? now() : null, // v6.0: অনুমোদিত ডেমো দোকানদারের NID যাচাই হয়ে আছে
         ]);
         if ($status === 'approved') {
             app(CreditService::class)->account($user);

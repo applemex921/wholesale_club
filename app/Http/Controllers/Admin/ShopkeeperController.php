@@ -30,6 +30,7 @@ class ShopkeeperController extends AdminController
                 $q->when($request->status, fn ($q, $s) => $q->where('verification_status', $s))
                     ->when(! auth()->user()->isShopManager() && $request->shop_id, fn ($q) => $q->where('shop_id', $request->shop_id));
             })
+            ->when(in_array($request->type, ['shop', 'customer'], true), fn ($q) => $q->where('account_type', $request->type)) // v6.0
             ->when($request->q, fn ($q, $s) => $q->where(fn ($w) => $w->where('name', 'like', "%{$s}%")
                 ->orWhere('phone', 'like', "%{$s}%")
                 ->orWhereHas('profile', fn ($p) => $p->where('business_name', 'like', "%{$s}%"))))
@@ -56,7 +57,7 @@ class ShopkeeperController extends AdminController
         // v4: ফিল্ড যাচাইয়ের ইতিহাস ও নতুন যাচাই খোলার জন্য অফিসার তালিকা
         $fieldChecks = \App\Models\FieldVerification::where('shopkeeper_id', $user->id)->with('officer:id,name')->latest('id')->limit(5)->get();
         $officers = User::where('role', User::ROLE_FIELD_OFFICER)->where('status', 'active')->orderBy('name')->get(['id', 'name', 'field_area']);
-        $limitOptions = \App\Services\FieldVerificationService::limitOptions();
+        $limitOptions = \App\Support\Buyer::as($user->account_type, fn () => \App\Services\FieldVerificationService::limitOptions()); // v6.0: কাস্টমারের আলাদা অপশন
 
         return view('admin.shopkeepers.show', compact('user', 'account', 'plans', 'orders', 'walletTx', 'creditTx', 'overdueDays', 'shops', 'fieldChecks', 'officers', 'limitOptions'));
     }
@@ -66,7 +67,9 @@ class ShopkeeperController extends AdminController
         $this->authorize('viewShopkeeper', $user);
         $profile = $user->profile;
         $old = $profile->only('verification_status');
-        $profile->update(['verification_status' => 'approved', 'rejection_reason' => null, 'verified_by' => auth()->id(), 'verified_at' => now()]);
+        $profile->update(['verification_status' => 'approved', 'rejection_reason' => null, 'verified_by' => auth()->id(), 'verified_at' => now()]
+            // v6.0: NID নম্বর + ছবি আগেই দেওয়া থাকলে (পুরনো/অফিসারের করা রেজিস্ট্রেশন) অনুমোদনের সাথে NID যাচাইও হয়ে যায়
+            + ($profile->nid_no && $profile->nid_photo_path && ! $profile->nid_verified_at ? ['nid_verified_at' => now()] : []));
         $user->update(['status' => 'active']);
         $this->credit->account($user);
         ActivityLogService::log('shopkeeper.approved', $profile, $old, ['verification_status' => 'approved']);

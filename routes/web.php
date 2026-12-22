@@ -63,17 +63,19 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::get('/payment/nagad/callback', [GatewayController::class, 'nagad'])->name('payment.nagad.callback');
     Route::match(['get', 'post'], '/payment/aamarpay/{type}', [GatewayController::class, 'aamarpay'])->name('payment.aamarpay.return');
     Route::match(['get', 'post'], '/payment/shurjopay/{tran}', [GatewayController::class, 'shurjopay'])->name('payment.shurjopay.return');
+    Route::match(['get', 'post'], '/payment/paystation/{tran}', [GatewayController::class, 'paystation'])->where('tran', '[A-Za-z0-9\-]+')->name('payment.paystation.return');
     Route::get('/payment/stripe/{tran}/return', [GatewayController::class, 'stripe'])->name('payment.stripe.return');
     Route::get('/payment/card/{tran}/return', [GatewayController::class, 'cardReturn'])->name('payment.card.return');
     Route::get('/payment/card/{tran}', [GatewayController::class, 'cardPay'])->middleware('auth')->name('payment.card.pay');
 });
 
+Route::post('/payment/paystation-ipn', [GatewayController::class, 'paystationIpn'])->middleware('throttle:120,1')->name('payment.paystation.ipn');
 Route::post('/payment/stripe-webhook', [GatewayController::class, 'stripeWebhook'])->middleware('throttle:120,1')->name('payment.stripe.webhook');
 
 // ---------- দোকানদার: লগইন / রেজিস্ট্রেশন / OTP / পাসওয়ার্ড রিসেট ----------
 Route::middleware('guest')->group(function () {
     Route::get('/login', [ShopkeeperLoginController::class, 'show'])->name('login');
-    Route::post('/login', [ShopkeeperLoginController::class, 'login'])->name('login.submit');
+    Route::post('/login', [ShopkeeperLoginController::class, 'login'])->middleware('throttle:20,1')->name('login.submit');
     Route::get('/register', [RegisterController::class, 'show'])->name('register');
     Route::post('/register', [RegisterController::class, 'store'])->middleware('throttle:5,1')->name('register.submit');
     Route::get('/verify-otp', [RegisterController::class, 'otpForm'])->name('otp.show');
@@ -132,8 +134,11 @@ Route::middleware(['auth', 'role:shopkeeper'])->group(function () {
     // ক্রেডিট অ্যাকাউন্ট: লিমিট, যাচাইয়ের অবস্থা, ক্রেডিট আবেদন, পরিশোধের হিস্টরি
     Route::get('/credit', [Shopkeeper\CreditController::class, 'index'])->middleware('feature:sk.credit')->name('credit.index');
     Route::post('/credit/apply', [Shopkeeper\CreditController::class, 'apply'])->middleware(['feature:sk.credit', 'throttle:3,1'])->name('credit.apply');
+    // v6.0: ক্রেডিট/কিস্তির জন্য NID জমা (অ্যাডমিন অনুমোদন দিলে চালু)
+    Route::post('/credit/nid', [Shopkeeper\CreditController::class, 'submitNid'])->middleware(['feature:sk.credit', 'throttle:3,1'])->name('credit.nid');
 
     Route::get('/vouchers/{voucher}/download', [Shopkeeper\VoucherController::class, 'download'])->middleware('feature:sk.voucher_download')->name('vouchers.download');
+    Route::get('/my-vouchers', [Shopkeeper\VoucherController::class, 'index'])->middleware('feature:sk.voucher_download')->name('vouchers.mine'); // v6.0
 
     Route::get('/my-shop', [Shopkeeper\AccountController::class, 'myShop'])->middleware('feature:sk.my_shop')->name('my-shop');
     Route::get('/settings', [Shopkeeper\AccountController::class, 'settings'])->middleware('feature:sk.settings')->name('settings');
@@ -182,6 +187,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::post('/verifications/{fieldVerification}/approve', [Field\VerificationController::class, 'approve'])->middleware('role:super_admin,admin')->name('verifications.approve');
         Route::post('/verifications/{fieldVerification}/reject', [Field\VerificationController::class, 'reject'])->middleware('role:super_admin,admin')->name('verifications.reject');
         Route::get('/visits/{fieldVisit}/photo/{index}', [Field\VerificationController::class, 'photo'])->whereNumber('index')->name('visits.photo');
+        Route::get('/kyc/{kycRequest}/{side}', [Field\VerificationController::class, 'kycFile'])->whereIn('side', ['front', 'back', 'selfie'])->name('kyc.file'); // v6.0: গ্রাহকের জমা দেওয়া NID ছবি
         Route::get('/team', [Field\TeamController::class, 'index'])->middleware('role:super_admin,admin,field_manager')->name('team.index');
         Route::post('/team', [Field\TeamController::class, 'store'])->middleware('role:super_admin,admin,field_manager')->name('team.store');
         Route::put('/team/{member}', [Field\TeamController::class, 'update'])->middleware('role:super_admin,admin,field_manager')->name('team.update');
@@ -323,6 +329,12 @@ Route::prefix('admin')->name('admin.')->group(function () {
         // ---------- সুপার অ্যাডমিন + অ্যাডমিন ----------
         Route::middleware('role:super_admin,admin')->group(function () {
             Route::post('/shopkeepers/{user}/credit-revoke', [Field\VerificationController::class, 'revoke'])->name('shopkeepers.credit-revoke');
+            // v6.0: NID যাচাই (ক্রেডিট/কিস্তি চালুর আগে) — দোকানদার + সাধারণ কাস্টমার
+            Route::get('/kyc', [Admin\KycController::class, 'index'])->name('kyc.index');
+            Route::get('/kyc/{kyc}', [Admin\KycController::class, 'show'])->name('kyc.show');
+            Route::get('/kyc/{kyc}/file/{type}', [Admin\KycController::class, 'file'])->whereIn('type', ['front', 'back', 'selfie'])->name('kyc.file');
+            Route::post('/kyc/{kyc}/approve', [Admin\KycController::class, 'approve'])->name('kyc.approve');
+            Route::post('/kyc/{kyc}/reject', [Admin\KycController::class, 'reject'])->name('kyc.reject');
             Route::resource('cashback', Admin\CashbackController::class)->except(['show'])->parameters(['cashback' => 'offer']);
             Route::post('/cashback/{offer}/toggle', [Admin\CashbackController::class, 'toggle'])->name('cashback.toggle');
             Route::get('/profit', [Admin\ProfitController::class, 'index'])->name('profit.index');
@@ -396,6 +408,8 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::get('/setup/{tab?}', [Admin\IntegrationController::class, 'edit'])->name('integrations.edit');
                 Route::put('/setup/{tab}', [Admin\IntegrationController::class, 'update'])->name('integrations.update');
                 Route::post('/setup/test/{gateway}', [Admin\IntegrationController::class, 'test'])->middleware('throttle:10,1')->name('integrations.test');
+                // v6.0: ওয়েব অ্যাপ কিট টুকরো টুকরো আপলোড (১ MB করে) — XAMPP এর ২ MB আপলোড সীমা থাকলেও যত বড় কিটই হোক আপলোড হয়
+                Route::post('/setup/app/kit-chunk', [Admin\IntegrationController::class, 'kitChunk'])->middleware('throttle:3000,1')->name('integrations.kit-chunk');
                 Route::resource('card-gateways', Admin\CardGatewayController::class)->except(['show', 'index']);
                 Route::post('/card-gateways/{card_gateway}/test', [Admin\CardGatewayController::class, 'test'])->middleware('throttle:10,1')->name('card-gateways.test');
                 Route::put('/profit/settings', [Admin\ProfitController::class, 'settings'])->name('profit.settings');

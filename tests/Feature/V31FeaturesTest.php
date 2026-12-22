@@ -56,7 +56,7 @@ class V31FeaturesTest extends TestCase
         ShopkeeperProfile::create(['user_id' => $user->id, 'business_name' => 'B', 'owner_name' => 'O', 'address' => 'Bazar',
             'upazila_id' => 1, 'shop_id' => $this->shop->id, 'verification_status' => 'approved']);
         app(CreditService::class)->setLimit($user, 10000);
-        ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now()]); // v4: ফিল্ড যাচাই সম্পন্ন
+        ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now(), 'nid_verified_at' => now()]); // v4: ফিল্ড যাচাই সম্পন্ন
 
         return $user;
     }

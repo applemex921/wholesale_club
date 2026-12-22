@@ -16,7 +16,7 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen pb-20 lg:pb-0" x-data="{ menu: false }">
+<body class="min-h-screen pb-24 lg:pb-0" x-data="{ menu: false }">
 @use('App\Support\Features')
 @php
     $u = auth()->user();
@@ -68,7 +68,7 @@
 {{-- ===================== মূল অংশ ===================== --}}
 <div class="lg:pl-[268px] min-h-screen flex flex-col">
     <header class="sticky top-0 z-20 bg-white/80 dark:bg-canvas-dark/80 backdrop-blur-xl border-b border-slate-200/70 dark:border-white/[.06]">
-        <div class="h-[72px] px-4 sm:px-6 lg:px-8 flex items-center gap-2 sm:gap-3">
+        <div class="h-[72px] px-4 sm:px-6 lg:px-8 flex items-center gap-1.5 sm:gap-3">
             <button class="btn-icon lg:hidden" @click="menu = true"><x-icon name="menu" /></button>
 
             @if (Features::on('sk.search') && Features::on('sk.catalog'))
@@ -91,7 +91,7 @@
                 </a>
             @endfeature
             @feature('sk.get_app') @include('partials.get-app') @endfeature
-            @feature('sk.lang_toggle') @include('partials.lang-toggle', ['class' => 'hidden sm:inline-flex']) @endfeature
+            @feature('sk.lang_toggle') @include('partials.lang-toggle') @endfeature
             @feature('sk.dark_mode') @include('partials.theme-toggle') @endfeature
             @feature('sk.notifications') @include('partials.notifications') @endfeature
 
@@ -142,22 +142,24 @@
     @include('partials.footer')
 </div>
 
-{{-- মোবাইলের নিচের বার --}}
+{{-- মোবাইলের নিচের ভাসমান বার (v6.0): পণ্য · অর্ডার · [হোম বাবল] · কিস্তি · ওয়ালেট --}}
 @php
     $bottom = array_values(array_filter([
+        ['catalog', __('পণ্য'), 'shopping-bag', 'sk.catalog'],
+        ['orders.index', __('অর্ডার'), 'clipboard-list', 'sk.orders'],
         ['dashboard', __('হোম'), 'house', null],
-        ['catalog', __('প্রোডাক্ট'), 'shopping_bags', 'sk.catalog'],
-        ['orders.index', __('অর্ডার'), 'clipboard', 'sk.orders'],
-        ['installments.index', __('কিস্তি'), 'tear-off_calendar', 'sk.installments'],
-        ['wallet.index', __('ওয়ালেট'), 'purse', 'sk.wallet'],
+        ['installments.index', __('কিস্তি'), 'calendar-days', 'sk.installments'],
+        ['wallet.index', __('ওয়ালেট'), 'wallet', 'sk.wallet'],
     ], fn ($i) => ! $i[3] || Features::on($i[3])));
 @endphp
-<nav class="lg:hidden fixed bottom-0 inset-x-0 z-20 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-white/10 grid" style="grid-template-columns: repeat({{ count($bottom) }}, minmax(0, 1fr))">
+<nav class="m-nav lg:hidden" style="grid-template-columns: repeat({{ count($bottom) }}, minmax(0, 1fr))" aria-label="{{ __('মেনু') }}">
     @foreach ($bottom as [$route, $label, $icon])
-        @php $on = request()->routeIs($route) || request()->routeIs(\Illuminate\Support\Str::before($route, '.') . '.*'); @endphp
-        <a href="{{ route($route) }}" class="flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold {{ $on ? 'text-brand-600 dark:text-brand-300' : 'text-slate-500' }}">
-            <x-i3d :name="$icon" class="w-6 h-6 {{ $on ? '' : 'opacity-80 grayscale-[30%]' }}" />{{ $label }}
-        </a>
+        @php $on = request()->routeIs($route) || ($route !== 'dashboard' && request()->routeIs(\Illuminate\Support\Str::before($route, '.') . '.*')); @endphp
+        @if ($route === 'dashboard')
+            <a href="{{ route($route) }}" class="{{ $on ? 'on' : '' }}" aria-label="{{ $label }}"><span class="bubble"><x-icon :name="$icon" /></span><span class="sr-only">{{ $label }}</span></a>
+        @else
+            <a href="{{ route($route) }}" class="{{ $on ? 'on' : '' }}"><x-icon :name="$icon" />{{ $label }}</a>
+        @endif
     @endforeach
 </nav>
 </body>

@@ -9,7 +9,7 @@
         <div class="flex-1 min-w-0">
             <div class="text-2xl font-extrabold">{{ $user->name }}</div>
             <div class="mt-1 text-white/80 flex flex-wrap gap-x-4 gap-y-1 text-sm">
-                <span class="flex items-center gap-1.5"><x-icon name="store" class="w-4 h-4" /> {{ $p?->business_name }}</span>
+                <span class="flex items-center gap-1.5"><x-icon name="{{ $user->isCustomer() ? 'user' : 'store' }}" class="w-4 h-4" /> {{ $user->isCustomer() ? $user->accountTypeLabel() : $p?->business_name }}</span>
                 <span class="flex items-center gap-1.5"><x-icon name="phone" class="w-4 h-4" /> {{ $user->phone }}</span>
             </div>
         </div>
@@ -21,7 +21,8 @@
         <h2 class="card-title flex items-center gap-2"><x-icon name="circle-user" class="w-5 h-5 text-brand-500" /> {{ __('আমার তথ্য') }}</h2>
         <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('নাম') }}</span><span>{{ $user->name }}</span></div>
         <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('মোবাইল') }}</span><span>{{ $user->phone }}</span></div>
-        <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('দোকান') }}</span><span>{{ $p?->business_name }}</span></div>
+        <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('অ্যাকাউন্টের ধরন') }}</span><span>{{ $user->accountTypeLabel() }}</span></div>
+        @unless ($user->isCustomer())<div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('দোকান') }}</span><span>{{ $p?->business_name }}</span></div>@endunless
         <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">NID</span><span>{{ $p?->maskedNid() }}</span></div>
         <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('ট্রেড লাইসেন্স') }}</span><span>{{ $p?->trade_license_no ?: '—' }}</span></div>
         <div class="flex justify-between gap-3 py-1.5 border-b border-slate-100 dark:border-white/[.06]"><span class="text-slate-500">{{ __('ঠিকানা') }}</span><span class="text-right">{{ $p?->address }}, {{ $p?->upazila?->label }}, {{ $p?->upazila?->district?->label }}</span></div>

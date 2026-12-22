@@ -107,7 +107,7 @@ class V51FeaturesTest extends TestCase
 
         // হোম পেজে দুইটা অপশন: ইনস্টল + প্লে স্টোর; zip এর কোনো লিংক নেই
         Setting::set('app_playstore_url', 'https://play.google.com/store/apps/details?id=x');
-        $this->get('/')->assertOk()->assertSee('অ্যাপ ইনস্টল করুন')->assertSee('Google Play Store থেকে ডাউনলোড')->assertDontSee('.zip');
+        $this->get('/')->assertOk()->assertSee('ডাউনলোড অ্যাপ')->assertDontSee('ল্যাপটপ / কম্পিউটার')->assertSee('Google Play Store থেকে ডাউনলোড')->assertDontSee('.zip');
     }
 
     public function test_kit_zip_put_in_apk_slot_becomes_kit_not_download(): void
@@ -153,7 +153,7 @@ class V51FeaturesTest extends TestCase
     {
         Setting::set('app_button_enabled', '1');
         $phone = 'ফোনের অ্যাপ (Android APK)';
-        $web = 'ল্যাপটপ / কম্পিউটার অ্যাপ';
+        $web = 'ডাউনলোড অ্যাপ';
         $play = 'Google Play Store থেকে ডাউনলোড';
 
         $this->get('/')->assertOk()->assertDontSee('get-app-btn', false); // কিছুই সেট নেই → বাটনই নেই

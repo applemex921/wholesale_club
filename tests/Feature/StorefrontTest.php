@@ -59,7 +59,7 @@ class StorefrontTest extends TestCase
             'upazila_id' => $shop->upazila_id, 'shop_id' => $shop->id, 'verification_status' => $verification]);
         if ($verification === 'approved') {
             app(CreditService::class)->setLimit($user, 10000);
-            ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now()]); // v4: ফিল্ড যাচাই সম্পন্ন
+            ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now(), 'nid_verified_at' => now()]); // v4: ফিল্ড যাচাই সম্পন্ন
         }
 
         return $user;
@@ -92,33 +92,32 @@ class StorefrontTest extends TestCase
         return 'data:image/png;base64,' . base64_encode(ob_get_clean());
     }
 
-    /** Test case 1: রেজিস্ট্রেশন → OTP → লগইন; approve ছাড়া ক্রেডিট বন্ধ */
+    /** Test case 1 (v6.0): সহজ রেজিস্ট্রেশন → OTP → লগইন; NID অনুমোদন ছাড়া ক্রেডিট বন্ধ */
     public function test_registration_with_otp(): void
     {
         $upazila = Upazila::find(1);
         $this->get('/locale/country/1')->assertRedirect(); // বাংলাদেশ বাছাই → ফর্ম বাংলায়
         $this->get('/register')->assertOk()->assertSee('lang="bn"', false);
         $this->post('/register', [
-            'country_id' => 1, 'name' => 'নতুন', 'business_name' => 'নতুন স্টোর', 'phone' => '01712345678',
-            'password' => 'secret123', 'password_confirmation' => 'secret123', 'address' => 'বাজার',
-            'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => 1,
-            'shop_id' => $this->shop1->id, 'nid_no' => '1234567890',
-            'photo' => UploadedFile::fake()->image('a.jpg'), 'nid_photo' => UploadedFile::fake()->image('b.jpg'), 'terms' => '1',
+            'account_type' => 'shop', 'country_id' => 1, 'name' => 'নতুন', 'business_name' => 'নতুন স্টোর', 'phone' => '01712345678', 'address' => 'বাজার',
+            'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => 1, 'terms' => '1',
         ])->assertRedirect(route('otp.show'));
 
         $user = User::where('phone', '01712345678')->firstOrFail();
         $this->assertNull($user->phone_verified_at);
-        $this->assertSame('pending', $user->profile->verification_status);
-        Storage::disk('local')->assertExists($user->profile->photo_path);
+        $this->assertSame('shop', $user->account_type);
+        $this->assertSame($this->shop1->id, $user->profile->shop_id); // এলাকার শপ নিজে থেকেই
+        $this->assertSame('নতুন স্টোর', $user->profile->business_name);
 
         $this->post('/verify-otp', ['code' => '000000'])->assertSessionHas('error');
         $this->post('/verify-otp', ['code' => $this->lastOtp('01712345678')])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->phone_verified_at);
+        $this->assertTrue(SmsLog::where('phone', '01712345678')->where('type', 'welcome')->exists()); // স্বাগতম SMS
 
-        $this->get('/dashboard')->assertOk()->assertSee('যাচাইয়ের অপেক্ষায়');
+        $this->get('/dashboard')->assertOk()->assertSee('NID');
 
-        // approve না হওয়া পর্যন্ত ক্রেডিট অর্ডার বন্ধ
+        // NID অনুমোদন না হওয়া পর্যন্ত ক্রেডিট অর্ডার বন্ধ
         $this->post('/cart', ['product_id' => $this->rice->id, 'qty' => 1]);
         $this->checkout(['payment_type' => 'credit', 'daily_amount' => 200, 'photo_data' => self::PNG, 'signature_data' => self::sign(), 'terms' => '1'])
             ->assertSessionHas('error');
@@ -130,10 +129,9 @@ class StorefrontTest extends TestCase
         $upazila = Upazila::find(1);
         $other = Shop::create(['name' => 'Far', 'upazila_id' => Upazila::where('district_id', '!=', $upazila->district_id)->value('id')]);
         $this->post('/register', [
-            'country_id' => 1, 'name' => 'X', 'business_name' => 'X', 'phone' => '01712345679', 'password' => 'secret123', 'password_confirmation' => 'secret123',
-            'address' => 'x', 'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => 1,
-            'shop_id' => $other->id, 'nid_no' => '1234567890', 'photo' => UploadedFile::fake()->image('a.jpg'),
-            'nid_photo' => UploadedFile::fake()->image('b.jpg'), 'terms' => '1',
+            'account_type' => 'shop', 'country_id' => 1, 'name' => 'X', 'phone' => '01712345679', 'address' => 'x',
+            'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => 1,
+            'shop_id' => $other->id, 'terms' => '1',
         ])->assertSessionHasErrors('shop_id');
         $this->assertDatabaseMissing('users', ['phone' => '01712345679']);
     }

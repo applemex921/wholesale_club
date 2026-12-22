@@ -243,6 +243,16 @@ class VerificationController extends Controller
         return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'private, max-age=3600']);
     }
 
+    /** v6.0: গ্রাহকের জমা দেওয়া NID/সেলফি — শুধু যারা ওই গ্রাহকের ফিল্ড যাচাই দেখতে পারেন */
+    public function kycFile(\App\Models\KycRequest $kycRequest, string $side)
+    {
+        abort_unless(FieldVerification::visibleTo(auth()->user())->where('shopkeeper_id', $kycRequest->user_id)->exists(), 403);
+        $path = ['front' => $kycRequest->nid_front_path, 'back' => $kycRequest->nid_back_path, 'selfie' => $kycRequest->selfie_path][$side] ?? null;
+        abort_unless($path && Storage::disk('local')->exists($path), 404);
+
+        return response()->file(Storage::disk('local')->path($path), ['Cache-Control' => 'private, max-age=3600']);
+    }
+
     /** কাকে অ্যাসাইন করা যাবে: অ্যাডমিন = সব সক্রিয় অফিসার, ফিল্ড ম্যানেজার = নিজের টিম */
     private function assignableOfficers(User $user)
     {

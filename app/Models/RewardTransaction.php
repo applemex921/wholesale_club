@@ -15,6 +15,8 @@ class RewardTransaction extends Model
         'convert' => 'মেইন ব্যালেন্সে ট্রান্সফার',
         'admin' => 'অ্যাডমিন সমন্বয়',
         'reversal' => 'রিওয়ার্ড ফেরত',
+        'order' => 'রিওয়ার্ড ব্যালেন্স দিয়ে কেনাকাটা',
+        'refund' => 'অর্ডার বাতিল: রিওয়ার্ড ফেরত',
     ];
 
     protected $fillable = ['txn_no', 'user_id', 'type', 'amount', 'balance_after', 'source', 'reference_type', 'reference_id', 'note'];

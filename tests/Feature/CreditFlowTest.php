@@ -47,7 +47,7 @@ class CreditFlowTest extends TestCase
         $this->shopkeeper = User::create(['name' => 'Test', 'phone' => '01911111111', 'password' => 'x', 'role' => 'shopkeeper', 'status' => 'active']);
         ShopkeeperProfile::create(['user_id' => $this->shopkeeper->id, 'business_name' => 'B', 'owner_name' => 'O', 'upazila_id' => 1, 'shop_id' => $shop->id, 'verification_status' => 'approved']);
         app(CreditService::class)->setLimit($this->shopkeeper, 10000);
-        ShopkeeperProfile::where('user_id', $this->shopkeeper->id)->update(['credit_verified_at' => now()]); // v4: ফিল্ড যাচাই সম্পন্ন
+        ShopkeeperProfile::where('user_id', $this->shopkeeper->id)->update(['credit_verified_at' => now(), 'nid_verified_at' => now()]); // v4: ফিল্ড যাচাই সম্পন্ন
         $this->shopkeeper->refresh();
     }
 

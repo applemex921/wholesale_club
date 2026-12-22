@@ -56,7 +56,7 @@ class CashbackOffer extends Model
     {
         return match ($this->payment_scope) {
             'wallet' => $paymentType === 'wallet',
-            'cash' => in_array($paymentType, ['wallet', 'gateway', 'manual'], true),
+            'cash' => in_array($paymentType, ['wallet', 'gateway', 'manual', 'reward'], true),
             'credit' => $paymentType === 'credit',
             default => true,
         };

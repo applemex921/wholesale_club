@@ -41,6 +41,47 @@
         </div>
     </div>
 
+    {{-- v6.0: সাধারণ কাস্টমার --}}
+    <div class="card space-y-4" x-data="{ rows: {{ Js::from(old('ctenors', $customerTenors)) }} }">
+        <div class="flex items-center gap-3"><x-i3d name="bust_in_silhouette" class="w-10 h-10" /><div><div class="card-title">{{ __('সাধারণ কাস্টমার') }}</div><div class="text-sm text-slate-500">{{ __('দোকানদারের মতোই কেনে — প্রোডাক্ট, দাম ও ক্রেডিট আলাদা। প্রোডাক্টের দাম: প্রোডাক্ট এডিট → "সাধারণ কাস্টমারের দাম"') }}</div></div></div>
+        <div class="grid sm:grid-cols-2 gap-3">
+            <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="customer_enabled" value="1" class="check" @checked($on('customer_enabled'))> {{ __('রেজিস্ট্রেশনে "সাধারণ কাস্টমার" অপশন দেখাও') }}</label>
+            <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="customer_credit_enabled" value="1" class="check" @checked($on('customer_credit_enabled'))> {{ __('সাধারণ কাস্টমার ক্রেডিট/কিস্তিতে কিনতে পারবে') }}</label>
+        </div>
+        <div class="text-sm font-semibold">{{ __('কাস্টমারের লোনের মেয়াদ ও চার্জ (সব সারি মুছে দিলে দোকানদারেরটাই)') }}</div>
+        <div class="overflow-x-auto">
+            <table class="tbl">
+                <thead><tr><th>{{ __('মেয়াদ (দিন)') }}</th><th>{{ __('চার্জ %') }}</th><th>{{ __('আগাম শোধের রিওয়ার্ড %') }}</th><th>{{ __('উদাহরণ: ৳১০,০০০') }}</th><th></th></tr></thead>
+                <tbody>
+                    <template x-for="(r, i) in rows" :key="i">
+                        <tr>
+                            <td><input type="number" min="1" max="365" class="input w-28" :name="`ctenors[${i}][days]`" x-model.number="r.days"></td>
+                            <td><input type="number" step="0.01" min="0" max="100" class="input w-28" :name="`ctenors[${i}][percent]`" x-model.number="r.percent"></td>
+                            <td><input type="number" step="0.01" min="0" max="100" class="input w-28" :name="`ctenors[${i}][reward]`" x-model.number="r.reward"></td>
+                            <td class="text-sm text-slate-500" x-text="'৳' + (10000 * (1 + (+r.percent || 0) / 100)).toFixed(0)"></td>
+                            <td><button type="button" class="btn btn-sm text-rose-600" @click="rows.splice(i, 1)"><x-icon name="trash-2" class="w-3.5 h-3.5" /></button></td>
+                        </tr>
+                    </template>
+                </tbody>
+            </table>
+        </div>
+        <button type="button" class="btn btn-sm" @click="rows.push({ days: '', percent: 0, reward: 0 })" x-show="rows.length < 8"><x-icon name="plus" class="w-4 h-4" /> {{ __('মেয়াদ যোগ করুন') }}</button>
+        <div class="grid sm:grid-cols-3 gap-4">
+            <div><label class="label">{{ __('ক্রেডিট লিমিটের অপশন (কমা দিয়ে)') }}</label><input name="credit_limit_options_customer" value="{{ old('credit_limit_options_customer', $v['credit_limit_options_customer']) }}" class="input" placeholder="1000,2000,5000"></div>
+            <div><label class="label">{{ __('মিনিমাম অর্ডার — মেইন/অনলাইন (৳)') }}</label><input type="number" step="0.01" min="0" name="min_order_amount_customer" value="{{ old('min_order_amount_customer', $v['min_order_amount_customer']) }}" class="input" placeholder="{{ __('খালি = দোকানদারেরটা') }}"></div>
+            <div><label class="label">{{ __('মিনিমাম অর্ডার — ক্রেডিট (৳)') }}</label><input type="number" step="0.01" min="0" name="min_order_credit_customer" value="{{ old('min_order_credit_customer', $v['min_order_credit_customer']) }}" class="input" placeholder="{{ __('খালি = দোকানদারেরটা') }}"></div>
+        </div>
+    </div>
+
+    {{-- v6.0: লগইন, স্বাগতম SMS, NID --}}
+    <div class="card space-y-3">
+        <div class="flex items-center gap-3"><x-i3d name="locked" class="w-10 h-10" /><div><div class="card-title">{{ __('লগইন, স্বাগতম SMS ও NID') }}</div><div class="text-sm text-slate-500">{{ __('SMS গেটওয়ে (MRAM): সেটআপ → SMS') }}</div></div></div>
+        <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="otp_login" value="1" class="check" @checked($on('otp_login'))> {{ __('দোকানদার/কাস্টমার মোবাইল + OTP দিয়ে লগইন (পাসওয়ার্ড লাগবে না)') }}</label>
+        <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="welcome_sms" value="1" class="check" @checked($on('welcome_sms'))> {{ __('নতুন অ্যাকাউন্টে স্বাগতম SMS') }}</label>
+        <label class="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" name="credit_requires_nid" value="1" class="check" @checked($on('credit_requires_nid'))> {{ __('ক্রেডিট/কিস্তির আগে NID জমা + অ্যাডমিন অনুমোদন বাধ্যতামূলক') }}</label>
+        <div class="text-xs text-slate-500">{{ __('NID আবেদন দেখতে') }}: <a href="{{ route('admin.kyc.index') }}" class="text-brand-600 font-semibold">{{ __('NID যাচাই (ক্রেডিট/কিস্তি)') }}</a></div>
+    </div>
+
     {{-- ২) রিওয়ার্ড --}}
     <div class="card space-y-4">
         <div class="flex items-center gap-3"><x-i3d name="gem_stone" class="w-10 h-10" /><div><div class="card-title">{{ __('রিওয়ার্ড') }}</div><div class="text-sm text-slate-500">{{ __('দোকানদার রিওয়ার্ড জমিয়ে মেইন ব্যালেন্সে নিতে পারবে') }}</div></div></div>

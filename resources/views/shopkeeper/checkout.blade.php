@@ -10,6 +10,13 @@
 @section('content')
 @php
     $f = fn ($k) => \App\Support\Features::on($k);
+    // v6.0: তিন ব্যালেন্স — মেইন, ক্রেডিট, রিওয়ার্ড; যেটা দিয়ে কিনবে সেটা থেকেই কাটা হবে
+    $rewardPay = $f('sk.pay_reward') && \App\Services\RewardService::enabled();
+    $balances = array_filter([
+        $f('sk.pay_wallet') ? ['wallet', __('মেইন ব্যালেন্স'), (float) $user->wallet_balance, 'from-brand-600 to-violet-600'] : null,
+        $f('sk.pay_credit') ? ['credit', __('ক্রেডিট ব্যালেন্স'), $eligibility['ok'] ? (float) $account->available() : 0.0, 'from-amber-500 to-orange-500'] : null,
+        $rewardPay ? ['reward', __('রিওয়ার্ড ব্যালেন্স'), (float) $user->reward_balance, 'from-emerald-500 to-teal-600'] : null,
+    ]);
     $mobileMethods = $manualMethods->where('kind', 'mobile');
     $bankMethods = $manualMethods->where('kind', 'bank');
     $opts = [
@@ -98,7 +105,11 @@
             </div>
             <div class="grid sm:grid-cols-2 gap-3">
                 <div><label class="label">{{ __('আপনার নাম *') }}</label><input name="customer_name" value="{{ old('customer_name', $user->name) }}" class="input" required maxlength="120"></div>
+                @if ($user->isCustomer())
+                    <input type="hidden" name="business_name" value="{{ $user->profile?->business_name ?: $user->name }}">
+                @else
                 <div><label class="label">{{ __('দোকানের নাম *') }}</label><input name="business_name" value="{{ old('business_name', $user->profile?->business_name) }}" class="input" required maxlength="150"></div>
+                @endif
                 <div><label class="label">{{ __('মোবাইল *') }}</label><input name="contact_phone" value="{{ old('contact_phone', $user->phone) }}" class="input" required inputmode="tel" pattern="01[3-9][0-9]{8}"></div>
                 <div><label class="label">{{ __('বিকল্প মোবাইল') }}</label><input name="alt_phone" value="{{ old('alt_phone', $user->profile?->alt_phone) }}" class="input" inputmode="tel" pattern="01[3-9][0-9]{8}" placeholder="01XXXXXXXXX"></div>
                 <div class="sm:col-span-2"><label class="label">{{ __('পূর্ণ ঠিকানা *') }}</label><input name="address" value="{{ old('address', $user->profile?->address) }}" class="input" required maxlength="255"></div>
@@ -113,11 +124,12 @@
         {{-- ৩. পেমেন্ট মেথড --}}
         @php
             $methods = array_filter([
-                $f('sk.pay_wallet') ? ['wallet', 'purse', __('ওয়ালেট'), __('ব্যালেন্স:') . ' ৳' . number_format((float) $user->wallet_balance, 2), $cashAllowed] : null,
+                $f('sk.pay_wallet') ? ['wallet', 'purse', __('মেইন ব্যালেন্স'), __('ব্যালেন্স:') . ' ৳' . number_format((float) $user->wallet_balance, 2), $cashAllowed] : null,
+                $rewardPay ? ['reward', 'wrapped_gift', __('রিওয়ার্ড ব্যালেন্স'), __('ব্যালেন্স:') . ' ৳' . number_format((float) $user->reward_balance, 2), $cashAllowed && (float) $user->reward_balance > 0] : null,
                 $f('sk.pay_gateway') && $gateways ? ['gateway', 'credit_card', __('অনলাইন পেমেন্ট'), __('বিকাশ / নগদ / কার্ড — সাথে সাথে'), $cashAllowed] : null,
                 $f('sk.pay_manual') && $mobileMethods->isNotEmpty() ? ['manual_mobile', 'mobile_phone', __('বিকাশ / নগদ / রকেট'), __('সেন্ড মানি করে TrxID দিন'), $cashAllowed] : null,
                 $f('sk.pay_manual') && $bankMethods->isNotEmpty() ? ['manual_bank', 'bank', __('ব্যাংক / কার্ড'), __('ট্রান্সফার করে রসিদ দিন'), $cashAllowed] : null,
-                $f('sk.pay_credit') ? ['credit', 'spiral_calendar', ($tenorMode ? __('ক্রেডিট (লোন)') : __('ক্রেডিট (দৈনিক কিস্তি)')), $eligibility['ok'] ? __('ব্যবহারযোগ্য:') . ' ৳' . number_format((float) $account->available(), 0) : __('এখন বন্ধ'), $eligibility['ok']] : null,
+                $f('sk.pay_credit') ? ['credit', 'spiral_calendar', __('ক্রেডিট ব্যালেন্স (কিস্তিতে)'), $eligibility['ok'] ? __('ব্যবহারযোগ্য:') . ' ৳' . number_format((float) $account->available(), 0) : __('এখন বন্ধ'), $eligibility['ok']] : null,
             ]);
         @endphp
         <section class="card space-y-4" x-data="{ pick: '{{ old('payment_type') === 'manual' ? (optional($manualMethods->firstWhere('id', (int) old('payment_method_id')))->kind === 'bank' ? 'manual_bank' : 'manual_mobile') : old('payment_type') }}' }"
@@ -129,6 +141,20 @@
             <input type="hidden" name="payment_type" :value="type">
             @if ($f('sk.pay_credit') && ! $eligibility['ok'])
                 <div class="alert alert-warn text-sm"><x-icon name="info" class="w-5 h-5 shrink-0" /><div>{{ __('ক্রেডিটে কেনা যাবে না:') }} {{ $eligibility['reason'] }} @feature('sk.credit')<a href="{{ route('credit.index') }}" class="link-more">{{ __('ক্রেডিট অ্যাকাউন্ট') }} →</a>@endfeature</div></div>
+            @endif
+            @if (count($balances) > 1)
+                {{-- v6.0: তিনটা ব্যালেন্স — চাপলে সেটা দিয়েই পেমেন্ট বাছাই হয় --}}
+                <div class="grid grid-cols-3 gap-2">
+                    @foreach ($balances as [$bk, $bl, $bv, $bg])
+                        <button type="button" @click="if (!$el.disabled) pick = '{{ $bk }}'" @disabled(! collect($methods)->first(fn ($m) => $m[0] === $bk && $m[4]))
+                                class="rounded-2xl p-2.5 sm:p-3 text-left text-white bg-linear-to-br {{ $bg }} shadow-md disabled:opacity-60 transition"
+                                :class="pick === '{{ $bk }}' ? 'ring-4 ring-offset-2 ring-brand-300 dark:ring-offset-slate-900' : ''">
+                            <div class="text-[10px] sm:text-xs opacity-90 leading-tight">{{ $bl }}</div>
+                            <div class="font-extrabold text-sm sm:text-lg tracking-tight">৳{{ number_format($bv, 0) }}</div>
+                        </button>
+                    @endforeach
+                </div>
+                <p class="text-xs text-slate-500 -mt-1">{{ __('যে ব্যালেন্স দিয়ে কিনবেন, টাকা সেখান থেকেই কাটা হবে। ক্রেডিট ব্যালেন্স দিয়ে কিনলে যত টাকার কেনাকাটা, ঠিক ততটাই কিস্তিতে রূপান্তর হবে।') }}</p>
             @endif
             <div class="grid grid-cols-2 xl:grid-cols-3 gap-3">
                 @foreach ($methods as [$value, $icon, $label, $sub, $enabled])
@@ -142,6 +168,10 @@
                     </label>
                 @endforeach
             </div>
+            @if ($rewardPay)
+                <div x-show="pick === 'reward' && total > {{ (float) $user->reward_balance }}" x-cloak class="alert alert-warn text-sm"><x-icon name="info" class="w-5 h-5 shrink-0" /><div>{{ __('রিওয়ার্ড ব্যালেন্সে যথেষ্ট টাকা নেই। অন্য ব্যালেন্স বাছাই করুন বা পরিমাণ কমান।') }}</div></div>
+            @endif
+            <div x-show="pick === 'credit'" x-cloak class="rounded-xl bg-amber-50 dark:bg-amber-500/10 text-amber-900 dark:text-amber-200 text-xs px-3 py-2">{{ __('এই কেনাকাটার টাকা আপনার ক্রেডিট ব্যালেন্স থেকে কাটবে এবং পুরোটাই কিস্তিতে রূপান্তর হবে। নিচে মেয়াদ/দৈনিক কিস্তি বাছাই করুন।') }}</div>
             @unless ($cashAllowed)<div class="alert alert-warn">{{ __('অনুমোদনের আগে অর্ডার করা যাবে না।') }}</div>@endunless
 
             {{-- অনলাইন: কোন গেটওয়ে --}}

@@ -25,6 +25,7 @@ class CatalogController extends Controller
 
         $products = Product::query()
             ->where('status', 'active')
+            ->forBuyer() // v6.0: দোকানদার / সাধারণ কাস্টমারের আলাদা প্রোডাক্ট
             ->when($byDistrict, fn ($q) => $q->forArea($area))
             ->whereHas('stocks', fn ($q) => $q->where('shop_id', $shopId)->whereColumn('quantity', '>', 'reserved_qty'))
             ->with(['category', 'images', 'stocks' => fn ($q) => $q->where('shop_id', $shopId)])

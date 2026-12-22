@@ -2,8 +2,13 @@
 @extends('layouts.admin')
 @section('title', __('দোকানদার'))
 @section('content')
-<form class="card grid grid-cols-1 sm:grid-cols-4 gap-2">
+<form class="card grid grid-cols-1 sm:grid-cols-5 gap-2">
     <input name="q" value="{{ request('q') }}" class="input" placeholder="{{ __('নাম / মোবাইল / দোকানের নাম') }}">
+    <select name="type" class="input">
+        <option value="">{{ __('দোকানদার + সাধারণ কাস্টমার') }}</option>
+        <option value="shop" @selected(request('type') === 'shop')>{{ __('শুধু দোকানদার') }}</option>
+        <option value="customer" @selected(request('type') === 'customer')>{{ __('শুধু সাধারণ কাস্টমার') }}</option>
+    </select>
     <select name="status" class="input">
         <option value="">{{ __('সব ভেরিফিকেশন') }}</option>
         @foreach (['pending', 'approved', 'rejected'] as $s)
@@ -25,7 +30,8 @@
         <tbody>
         @forelse ($shopkeepers as $u)
             <tr>
-                <td><div class="font-medium">{{ $u->name }}</div><div class="text-xs text-slate-500">{{ $u->profile->business_name }}</div></td>
+                <td><div class="font-medium">{{ $u->name }} @if ($u->isCustomer())<span class="badge bg-sky-100 text-sky-700">{{ __('সাধারণ কাস্টমার') }}</span>@endif</div><div class="text-xs text-slate-500">{{ $u->isCustomer() ? '' : $u->profile->business_name }}</div>
+                    @if ($u->profile->nid_verified_at)<div class="text-[11px] text-emerald-600"><x-icon name="badge-check" class="w-3 h-3 inline" /> {{ __('NID যাচাইকৃত') }}</div>@endif</td>
                 <td>{{ $u->phone }}</td>
                 <td><div>{{ $u->profile->upazila?->label }}</div><div class="text-xs text-slate-500">{{ $u->profile->shop?->name ?? __('— শপ নেই —') }}</div></td>
                 <td>

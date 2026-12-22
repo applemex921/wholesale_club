@@ -13,7 +13,7 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen">
+<body class="min-h-screen pb-24 sm:pb-0">
 @php
     $company = \App\Models\Setting::get('company_name');
     $hasApp = $app['enabled'] && ($app['apk'] || $app['playstore'] || $app['kit']); // যেটা সেট করা আছে শুধু সেটাই
@@ -22,45 +22,93 @@
     $count = $banners->count();
 @endphp
 <header class="sticky top-0 z-30 bg-white/80 dark:bg-canvas-dark/80 backdrop-blur-xl border-b border-slate-200/70 dark:border-white/[.06]">
-    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-[72px] flex items-center justify-between gap-3">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 h-[72px] flex items-center justify-between gap-2 sm:gap-3">
         <a href="{{ route('home') }}" class="flex items-center gap-2.5 min-w-0">
-            <img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-11 h-11 object-contain">
+            <img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-10 h-10 sm:w-11 sm:h-11 object-contain shrink-0">
             <span class="font-extrabold text-slate-900 dark:text-white text-lg truncate hidden sm:block">{{ $company }}</span>
         </a>
-        <div class="flex items-center gap-2">
+        <div class="flex items-center gap-1.5 sm:gap-2">
             @include('partials.get-app')
-            @include('partials.lang-toggle', ['class' => 'hidden md:inline-flex'])
+            @include('partials.lang-toggle')
             @include('partials.theme-toggle')
             @auth
                 <a href="{{ auth()->user()->isShopkeeper() ? route('dashboard') : route(auth()->user()->homeRoute()) }}" class="btn-primary"><x-icon name="layout-dashboard" class="w-4 h-4" /> <span class="hidden sm:inline">{{ __('ড্যাশবোর্ড') }}</span></a>
             @else
-                <a href="{{ route('login') }}" class="btn">{{ __('লগইন') }}</a>
+                <a href="{{ route('login') }}" class="btn hidden sm:inline-flex">{{ __('লগইন') }}</a>
                 <a href="{{ route('register') }}" class="btn-primary hidden sm:inline-flex">{{ __('রেজিস্ট্রেশন') }}</a>
             @endauth
         </div>
     </div>
 </header>
 
+{{-- ===== v6.0: ফোনের হিরো (অ্যাপের মতো) — বড় স্ক্রিনে আগের ব্যানার/হিরো ===== --}}
+<section class="sm:hidden px-4 pt-4">
+    <div class="relative overflow-hidden rounded-[30px] p-5 text-white bg-linear-to-br from-[#6d4af2] via-[#7c4dff] to-[#a855f7] dark:from-[#1a1748] dark:via-[#221a5c] dark:to-[#2d1b69] ring-1 ring-white/15 shadow-[0_30px_60px_-30px_rgba(109,74,242,.9)]">
+        <div class="absolute -top-20 -right-16 w-64 h-64 rounded-full bg-white/15 dark:bg-fuchsia-500/25 blur-3xl"></div>
+        <div class="absolute -bottom-24 -left-16 w-64 h-64 rounded-full bg-amber-300/20 dark:bg-amber-400/10 blur-3xl"></div>
+        <div class="relative">
+            <span class="inline-flex items-center gap-1.5 rounded-full bg-white/15 ring-1 ring-white/20 px-3 py-1 text-[11px] font-bold"><x-icon name="sparkles" class="w-3.5 h-3.5 text-amber-200" /> {{ __('দোকানদারদের হোলসেল ক্লাব') }}</span>
+            <h1 class="mt-4 text-[27px] leading-[1.25] font-extrabold tracking-tight">{{ __('পাইকারি দামে কিনুন,') }}<br><span class="bg-linear-to-r from-amber-200 via-amber-300 to-pink-200 bg-clip-text text-transparent">{{ __('প্রতিদিনের কিস্তিতে শোধ করুন') }}</span></h1>
+            <p class="mt-3 text-[13px] text-white/80 leading-relaxed">{{ __('আপনার জেলার শপ থেকে পণ্য নিন। মেইন ব্যালেন্স, অনলাইন বা বাকিতে কিনুন — প্রতিটি কেনায় রিওয়ার্ড।') }}</p>
+            <div class="mt-5 grid grid-cols-[1.4fr_1fr] gap-2.5">
+                @auth
+                    <a href="{{ auth()->user()->isShopkeeper() ? route('dashboard') : route(auth()->user()->homeRoute()) }}" class="btn-gold col-span-2">{{ __('ড্যাশবোর্ড') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>
+                @else
+                    <a href="{{ route('register') }}" class="btn-gold">{{ __('যোগ দিন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>
+                    <a href="{{ route('login') }}" class="btn-frost">{{ __('লগইন') }}</a>
+                @endauth
+            </div>
+            {{-- কার্ড ভিজ্যুয়াল --}}
+            <div class="relative mt-7 mb-2 h-[170px]">
+                <div class="absolute left-6 right-2 top-0 h-[150px] rounded-3xl bg-linear-to-br from-amber-200 to-amber-400 rotate-[-6deg] opacity-90"></div>
+                <div class="absolute left-0 right-4 top-4 h-[150px] rounded-3xl p-4 bg-linear-to-br from-[#4f3bd6] to-[#7c3aed] dark:from-[#2b2373] dark:to-[#4c1d95] ring-1 ring-white/25 shadow-2xl">
+                    <div class="flex items-center justify-between"><span class="flex items-center gap-2 text-xs font-bold"><img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-6 h-6 object-contain">{{ $company }}</span><x-icon name="wifi" class="w-4 h-4 rotate-90 text-white/70" /></div>
+                    <div class="mt-3 w-9 h-7 rounded-md bg-linear-to-br from-amber-200 to-amber-400"></div>
+                    <div class="mt-2 text-[10px] text-white/70">{{ __('মেইন ব্যালেন্স') }}</div>
+                    <div class="text-xl font-extrabold">৳24,500</div>
+                </div>
+                <span class="absolute -top-3 right-0 inline-flex items-center gap-1.5 rounded-full bg-white px-3 py-1.5 text-[11px] font-bold text-slate-800 shadow-lg"><x-icon name="circle-check" class="w-4 h-4 text-emerald-500" /> {{ __('আজকের কিস্তি শোধ হয়েছে') }}</span>
+                <span class="absolute -bottom-2 right-6 grid place-items-center w-14 h-14 rounded-full bg-linear-to-b from-amber-200 to-amber-400 text-navy-950 text-[11px] font-extrabold leading-tight text-center shadow-lg ring-4 ring-white/20">+250<br><span class="text-[8px]">{{ __('পয়েন্ট') }}</span></span>
+            </div>
+        </div>
+    </div>
+    <div class="mt-3 grid grid-cols-3 gap-2.5">
+        @foreach ([['shopping-cart', 'bg-brand-50 text-brand-600 dark:bg-brand-500/15 dark:text-brand-200', __('পাইকারি দাম')], ['clock', 'bg-violet-50 text-violet-600 dark:bg-violet-500/15 dark:text-violet-200', __('দৈনিক কিস্তি')], ['gift', 'bg-amber-50 text-amber-600 dark:bg-amber-500/15 dark:text-amber-200', __('প্রতি কেনায় রিওয়ার্ড')]] as [$ic, $cl, $t])
+            <div class="m-tile items-start! px-3! text-left!"><span class="{{ $cl }} w-9! h-9! rounded-xl!"><x-icon :name="$ic" class="w-4 h-4" /></span>{{ $t }}</div>
+        @endforeach
+    </div>
+</section>
+
 {{-- ===== ২. ব্যানার ===== --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8">
+<section class="max-w-7xl mx-auto px-4 sm:px-6 pt-6 sm:pt-8 {{ $count > 0 ? '' : 'hidden sm:block' }}">
     @if ($count > 0)
         <div class="top-banner min-h-[260px] sm:min-h-[380px]" x-data="bannerSlider({{ $count }}, {{ $interval }})" @touchstart.passive="ts" @touchend="te" @mouseenter="stop" @mouseleave="play" aria-roledescription="carousel">
             <div class="grid h-full">
                 @foreach ($banners as $k => $b)
-                    <div class="[grid-area:1/1] relative banner-theme-{{ $b->theme ?: 'violet' }} p-7 sm:p-12 flex items-center min-h-[260px] sm:min-h-[380px]" x-show="i === {{ $k }}" @if ($k) x-cloak @endif x-transition.opacity.duration.600ms>
+                    <div class="[grid-area:1/1] relative banner-theme-{{ $b->theme ?: 'violet' }} p-7 pb-14 sm:p-12 flex items-center min-h-[260px] sm:min-h-[380px]" x-show="i === {{ $k }}" @if ($k) x-cloak @endif x-transition.opacity.duration.600ms>
                         @if ($b->imageUrl())
                             <img src="{{ $b->imageUrl() }}" alt="" class="absolute inset-0 w-full h-full object-cover" @if ($k) loading="lazy" @endif decoding="async">
                             <div class="absolute inset-0 bg-linear-to-r from-black/70 via-black/35 to-transparent"></div>
                         @else
                             <div class="dots-bg"></div>
                         @endif
-                        <div class="relative z-10 max-w-2xl">
-                            <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">{{ $b->title }}</h1>
-                            @if ($b->subtitle)<p class="mt-3 text-base sm:text-lg text-white/85">{{ $b->subtitle }}</p>@endif
-                            <div class="mt-6 flex flex-wrap gap-3">
-                                @if ($b->link_url)<a href="{{ $b->link_url }}" class="btn-light">{{ $b->button_text ?: __('এখনই দেখুন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>@endif
-                                @guest @unless ($b->link_url)<a href="{{ route('register') }}" class="btn-glass">{{ __('এখনই যোগ দিন') }}</a>@endunless @endguest
+                        <div class="relative z-10 w-full grid lg:grid-cols-[1.2fr_1fr] gap-8 items-center">
+                            <div class="max-w-2xl">
+                                <h1 class="text-3xl sm:text-5xl font-extrabold leading-tight tracking-tight">{{ $b->title }}</h1>
+                                @if ($b->subtitle)<p class="mt-3 text-base sm:text-lg text-white/85">{{ $b->subtitle }}</p>@endif
+                                <div class="mt-6 flex flex-wrap gap-3">
+                                    @if ($b->link_url)<a href="{{ $b->link_url }}" class="btn-light">{{ $b->button_text ?: __('এখনই দেখুন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>@endif
+                                    @guest @unless ($b->link_url)<a href="{{ route('register') }}" class="btn-light">{{ __('এখনই যোগ দিন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>@endunless @endguest
+                                    {{-- v5.2: "অ্যাপ নিন" → হেডারের একই Get App পপআপ (অ্যাপের ভেতরে $hasApp = false, তাই দেখায় না) --}}
+                                    @if ($hasApp && $b->show_app_button)<button type="button" class="btn-glass get-app-wrap" @click="$dispatch('open-get-app')"><x-icon name="download" class="w-4 h-4" /> {{ __('অ্যাপ নিন') }}</button>@endif
+                                </div>
                             </div>
+                            @if ($side = $b->sideLogoUrl())
+                                <div class="relative hidden sm:grid place-items-center">
+                                    <div class="absolute w-64 h-64 lg:w-72 lg:h-72 rounded-full bg-white/10 blur-2xl"></div>
+                                    <img src="{{ $side }}" alt="" class="relative w-40 h-40 lg:w-56 lg:h-56 object-contain drop-shadow-2xl" @if ($k) loading="lazy" @endif>
+                                </div>
+                            @endif
                         </div>
                     </div>
                 @endforeach
@@ -84,7 +132,7 @@
                     <p class="mt-4 text-white/85 max-w-xl">{{ __('নিজের জেলার শপ থেকে মাল নিন। মেইন ব্যালেন্স, অনলাইন বা ক্রেডিটে কিনুন — প্রতিটি কেনাকাটায় রিওয়ার্ড।') }}</p>
                     <div class="mt-7 flex flex-wrap gap-3">
                         @guest<a href="{{ route('register') }}" class="btn-light">{{ __('এখনই যোগ দিন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>@endguest
-                        @if ($hasApp)<button type="button" class="btn-glass" @click="$dispatch('open-get-app')" x-data><x-icon name="download" class="w-4 h-4" /> {{ __('অ্যাপ নিন') }}</button>@endif
+                        @if ($hasApp)<button type="button" class="btn-glass get-app-wrap" @click="$dispatch('open-get-app')" x-data><x-icon name="download" class="w-4 h-4" /> {{ __('অ্যাপ নিন') }}</button>@endif
                     </div>
                 </div>
                 <div class="relative hidden lg:grid place-items-center">
@@ -96,8 +144,9 @@
     @endif
 </section>
 
-{{-- ===== ৩. বড় Get App অংশ ===== --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16" x-data>
+{{-- ===== ৩. বড় Get App অংশ — অ্যাপের ভেতরে (APK / WebView / ইনস্টল করা অ্যাপ) পুরো অংশটাই দেখায় না ===== --}}
+@unless (\App\Support\Brand::inApp())
+<section class="get-app-wrap max-w-7xl mx-auto px-4 sm:px-6 py-12 sm:py-16" x-data>
     <div class="relative overflow-hidden rounded-[2rem] bg-linear-to-br from-[#1e1b4b] via-[#3730a3] to-[#7c3aed] text-white shadow-2xl shadow-indigo-900/30">
         <div class="absolute -left-20 -top-20 w-80 h-80 rounded-full bg-fuchsia-500/30 blur-3xl"></div>
         <div class="absolute -right-16 -bottom-24 w-96 h-96 rounded-full bg-sky-400/25 blur-3xl"></div>
@@ -122,8 +171,8 @@
                         @endif
                         @if ($app['kit'])
                             <button type="button" @click="$dispatch('install-web')" class="group inline-flex items-center gap-3 rounded-2xl {{ $app['apk'] ? 'bg-black/40 border border-white/20' : 'bg-white text-slate-900 shadow-xl' }} px-5 py-3 hover:-translate-y-0.5 transition">
-                                <x-i3d name="laptop" class="w-9 h-9" />
-                                <span class="text-left leading-tight"><span class="block text-[11px] {{ $app['apk'] ? 'text-white/70' : 'text-slate-500' }} font-semibold">{{ __('ল্যাপটপ / কম্পিউটার') }}</span><span class="block font-extrabold">{{ __('অ্যাপ ইনস্টল করুন') }}</span></span>
+                                <x-i3d name="mobile_phone_with_arrow" class="w-9 h-9" />
+                                <span class="text-left leading-tight"><span class="block font-extrabold">{{ __('ডাউনলোড অ্যাপ') }}</span></span>
                             </button>
                         @endif
                         @if ($app['playstore'])
@@ -166,9 +215,10 @@
         </div>
     </div>
 </section>
+@endunless
 
 {{-- ===== ৪. সুবিধা ===== --}}
-<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-14">
+<section class="max-w-7xl mx-auto px-4 sm:px-6 pb-14 {{ \App\Support\Brand::inApp() ? 'pt-10' : '' }}">
     <div class="text-center max-w-2xl mx-auto">
         <h2 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{{ __('কেন আমাদের সাথে কিনবেন') }}</h2>
         <p class="mt-2 text-slate-500">{{ __('আপনার জেলার নিজস্ব শপ থেকে মাল, সহজ কিস্তি আর প্রতিটি লেনদেনে রিওয়ার্ড।') }}</p>
@@ -202,5 +252,15 @@
 <footer class="border-t border-slate-200/70 dark:border-white/[.06] py-8 text-center text-sm text-slate-500">
     © {{ date('Y') }} {{ $company }} · v5.0 @if (\App\Models\Setting::get('company_phone')) · {{ \App\Models\Setting::get('company_phone') }}@endif
 </footer>
+
+{{-- v6.0: ফোনের নিচের ভাসমান বার (মাঝে + = যোগ দিন / কার্ট) --}}
+@php $me = auth()->user(); $sk = $me?->isShopkeeper(); @endphp
+<nav class="m-nav sm:hidden" style="grid-template-columns: repeat(5, minmax(0, 1fr))" aria-label="{{ __('মেনু') }}">
+    <a href="{{ route('home') }}" class="on"><x-icon name="house" />{{ __('হোম') }}</a>
+    <a href="{{ $sk ? route('catalog') : route('login') }}"><x-icon name="store" />{{ __('শপ') }}</a>
+    <a href="{{ $me ? ($sk ? route('cart.index') : route($me->homeRoute())) : route('register') }}" aria-label="{{ $me ? __('কার্ট') : __('যোগ দিন') }}"><span class="bubble gold"><x-icon name="{{ $sk ? 'shopping-cart' : 'plus' }}" /></span></a>
+    <a href="{{ $sk ? route('wallet.index') : route('login') }}"><x-icon name="wallet" />{{ __('ওয়ালেট') }}</a>
+    <a href="{{ $me ? ($sk ? route('profile') : route($me->homeRoute())) : route('login') }}"><x-icon name="user" />{{ $me ? __('প্রোফাইল') : __('লগইন') }}</a>
+</nav>
 </body>
 </html>

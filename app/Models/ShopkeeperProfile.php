@@ -13,7 +13,7 @@ class ShopkeeperProfile extends Model
         'verification_status', 'rejection_reason', 'manager_recommended', 'credit_limit', 'verified_by', 'verified_at',
         'nid_hash', 'alt_phone', 'guarantor_name', 'guarantor_phone', 'guarantor_relation', 'reference_name', 'reference_phone',
         'shop_photo_path', 'shop_lat', 'shop_lng', 'registered_by', 'terms_accepted_at', 'terms_version',
-        'credit_verified_at', 'credit_verified_by', 'profit_rate',
+        'credit_verified_at', 'credit_verified_by', 'profit_rate', 'nid_verified_at', 'nid_back_path',
     ];
 
     protected $casts = [
@@ -21,6 +21,7 @@ class ShopkeeperProfile extends Model
         'credit_limit' => 'decimal:2',
         'verified_at' => 'datetime',
         'credit_verified_at' => 'datetime',
+        'nid_verified_at' => 'datetime',
         'manager_recommended' => 'boolean',
     ];
 

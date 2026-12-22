@@ -52,6 +52,7 @@ class PanelComposer
         $pendingProofs = $isAdmin ? \App\Models\PaymentRequest::where('status', 'pending')->count() : 0;
         $fieldApproval = $isAdmin ? \App\Models\FieldVerification::whereIn('status', \App\Models\Setting::enabled('field_manager_review') ? ['reviewed'] : ['submitted', 'reviewed'])->count() : 0;
         $fieldNew = $isAdmin ? \App\Models\FieldVerification::where('status', 'requested')->count() : 0;
+        $kycPending = $isAdmin ? \App\Models\KycRequest::where('status', 'pending')->count() : 0; // v6.0
         $pendingReversals = $isAdmin ? \App\Models\Payment::where('reversal_status', 'requested')->count() : 0;
         $pendingWithdrawals = $isAdmin ? \App\Models\ManagerWithdrawal::where('status', 'pending')->count() : 0;
         // v5.0
@@ -75,6 +76,7 @@ class PanelComposer
                 ['admin.team.index', __('জোনাল ম্যানেজার ও ডেলিভারি'), 'office_worker', null, null, true],
             ],
             __('ক্রেডিট ও ফিল্ড') => [
+                ['admin.kyc.index', __('NID যাচাই (ক্রেডিট/কিস্তি)'), 'card_file_box', null, [$kycPending, 'red'], true],
                 ['admin.field.verifications.index', __('ক্রেডিট যাচাই'), 'shield', null, [$fieldApproval + $fieldNew, 'violet'], true],
                 ['admin.field.dashboard', __('ফিল্ড ড্যাশবোর্ড'), 'delivery_truck', null, null, true],
                 ['admin.field.team.index', __('ফিল্ড টিম'), 'man_technologist', null, null, true],
@@ -154,6 +156,9 @@ class PanelComposer
         if ($pendingOrders && Features::on('mg.orders')) {
             $n[] = ['clipboard-list', 'blue', __('অপেক্ষমাণ অর্ডার'), __(':count টি অর্ডার কনফার্ম করা বাকি', ['count' => $pendingOrders]), route('admin.orders.index', ['status' => 'pending'])];
         }
+        if ($kycPending) {
+            $n[] = ['badge-check', 'red', __('NID যাচাই বাকি'), __(':count জনের NID অনুমোদনের অপেক্ষায় (ক্রেডিট/কিস্তি)', ['count' => $kycPending]), route('admin.kyc.index')];
+        }
         if ($pendingVerify && Features::on('mg.shopkeepers')) {
             $n[] = ['shield-check', 'amber', __('ভেরিফিকেশন বাকি'), __(':count জন দোকানদার যাচাইয়ের অপেক্ষায়', ['count' => $pendingVerify]), route('admin.shopkeepers.index', ['status' => 'pending'])];
         }
@@ -192,6 +197,7 @@ class PanelComposer
                 ['categories', __('ক্যাটাগরি'), 'card_index_dividers', 'sk.categories', null, false],
                 ['cart.index', __('কার্ট'), 'shopping_cart', 'sk.catalog', [$cartCount, 'violet'], false],
                 ['orders.index', __('অর্ডার'), 'clipboard', 'sk.orders', [$activeOrders, 'amber'], false],
+                ['vouchers.mine', __('আমার ভাউচার'), 'ticket', 'sk.voucher_download', null, false],
             ],
             __('আমার অর্থ') => [
                 ['credit.index', __('ক্রেডিট অ্যাকাউন্ট'), 'credit_card', 'sk.credit', null, false],
@@ -231,6 +237,15 @@ class PanelComposer
         if ($user->profile && ! $user->profile->isApproved()) {
             $n[] = ['shield-check', 'amber', __('অ্যাকাউন্ট যাচাইয়ের অপেক্ষায়'), __('অনুমোদনের পর ক্রেডিটে কিনতে পারবেন।'), route('profile')];
         }
+        // v6.0: NID এর অবস্থা (ক্রেডিট/কিস্তি)
+        $lastKyc = \App\Models\KycRequest::where('user_id', $user->id)->latest('id')->first();
+        if ($lastKyc?->status === 'rejected' && $lastKyc->decided_at?->gt(now()->subDays(7))) {
+            $n[] = ['circle-x', 'red', __('NID যাচাই হয়নি'), $lastKyc->note ?: __('আবার জমা দিন'), route('credit.index')];
+        } elseif ($lastKyc?->status === 'approved' && $lastKyc->decided_at?->gt(now()->subDays(3))) {
+            $n[] = ['badge-check', 'green', __('NID অনুমোদিত'), __('ক্রেডিট/কিস্তি চালু হয়েছে'), route('credit.index')];
+        } elseif (! $lastKyc && \App\Models\Setting::enabled('credit_requires_nid') && $user->profile && ! $user->profile->nid_verified_at && Features::on('sk.credit')) {
+            $n[] = ['id-card', 'blue', __('কিস্তিতে কিনতে চান?'), __('NID জমা দিন, অনুমোদনের পর ক্রেডিট/কিস্তি চালু হবে'), route('credit.index')];
+        }
 
         $account = $user->creditAccount;
 
@@ -242,8 +257,8 @@ class PanelComposer
                 'due_amount' => $dueAmount,
                 'credit_limit' => (float) ($account->credit_limit ?? 0),
                 'credit_used' => (float) ($account->credit_used ?? 0),
-                'role_label' => __('দোকানদার'),
-                'subtitle' => __('দোকানদার প্যানেল'),
+                'role_label' => $user->accountTypeLabel(),
+                'subtitle' => $user->isCustomer() ? __('কাস্টমার প্যানেল') : __('দোকানদার প্যানেল'),
             ],
         ];
     }

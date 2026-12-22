@@ -17,14 +17,15 @@ class SmsText
         'order_placed_shop' => 'নতুন অর্ডার #{order} ({amount} টাকা)',
         'order_status' => 'অর্ডার #{order} {status} হয়েছে।',
         'order_cancelled' => 'অর্ডার #{order} বাতিল হয়েছে।',
-        'voucher_created' => 'ভাউচার নং {voucher}। দৈনিক কিস্তি {daily} টাকা।',
+        'voucher_created' => 'ক্রেডিট অর্ডার গ্রহণ হয়েছে। ভাউচার {voucher}, দৈনিক কিস্তি {daily} টাকা।',
+        'installment_started' => 'আপনার কিস্তি শুরু হয়েছে। প্রথম কিস্তি {date}, দৈনিক {daily} টাকা, মোট {total} টাকা।',
         'delivery_otp' => 'অর্ডার #{order}: পণ্য বুঝে পেলে ডেলিভারি কোড {code} ম্যানেজারকে বলুন।',
         'payment_success' => '{amount} টাকা পেয়েছি। বাকি {remaining} টাকা।',
         'topup_success' => '{amount} টাকা ওয়ালেটে জমা হয়েছে। ব্যালেন্স {remaining} টাকা।',
         'manual_cash' => 'শপে {amount} টাকা জমা নেওয়া হয়েছে। রিসিপ্ট {receipt}',
         'payment_rejected' => 'আপনার {amount} টাকার পেমেন্ট যাচাই হয়নি। সহায়তায় যোগাযোগ করুন।',
         'reminder' => 'আজ কিস্তি {due} টাকা। পেমেন্ট লিংক: {link}',
-        'overdue' => 'আপনার {count}টি কিস্তি বাকি আছে। দ্রুত পরিশোধ করুন।',
+        'overdue' => 'আপনার {count}টি কিস্তি ({amount} টাকা) বকেয়া। দ্রুত পরিশোধ করুন: {link}',
         'plan_completed' => 'সব কিস্তি শোধ হয়েছে, ধন্যবাদ। - {company}',
         'account_approved' => 'আপনার অ্যাকাউন্ট অনুমোদিত হয়েছে। - {company}',
         'account_rejected' => 'আপনার অ্যাকাউন্ট অনুমোদন হয়নি। কারণ: {reason}',
@@ -41,15 +42,22 @@ class SmsText
         'delivery_assigned' => 'অর্ডার #{order} ডেলিভারির দায়িত্ব আপনাকে দেওয়া হয়েছে।',
         'reward' => '{amount} টাকা রিওয়ার্ড জমা হয়েছে।',
         'profit' => 'মেইন ব্যালেন্সের প্রফিট {amount} টাকা ওয়ালেটে জমা হয়েছে।',
+        'welcome' => '{company} এ স্বাগতম, {name}! আপনার অ্যাকাউন্ট চালু হয়েছে।',
+        'kyc_submitted' => 'আপনার NID জমা হয়েছে। যাচাই শেষে ক্রেডিট/কিস্তি চালু হবে। - {company}',
+        'kyc_approved' => 'NID যাচাই সম্পন্ন। আপনার ক্রেডিট/কিস্তি চালু হয়েছে। লিমিট {amount} টাকা।',
+        'kyc_rejected' => 'আপনার NID যাচাই হয়নি। কারণ: {reason}। আবার জমা দিন।',
+        'kyc_approved_field' => 'NID যাচাই সম্পন্ন। এখন ক্রেডিটের আবেদন করুন, ফিল্ড অফিসারের যাচাইয়ের পর ক্রেডিট/কিস্তি চালু হবে। - {company}',
+        'kyc_submitted_field' => 'আপনার NID জমা হয়েছে। আমাদের ফিল্ড অফিসার শীঘ্রই এসে আসল NID দেখে যাচাই করবেন, তারপর ক্রেডিট ব্যালেন্স চালু হবে। - {company}',
     ];
 
     public const LABELS = [
-        'otp' => 'OTP (রেজিস্ট্রেশন/পাসওয়ার্ড)',
+        'otp' => 'OTP (রেজিস্ট্রেশন/লগইন/পাসওয়ার্ড)',
         'order_placed' => 'অর্ডার গ্রহণ (দোকানদার)',
         'order_placed_shop' => 'নতুন অর্ডার (শপ)',
         'order_status' => 'অর্ডার স্ট্যাটাস বদল',
         'order_cancelled' => 'অর্ডার বাতিল',
-        'voucher_created' => 'ক্রেডিট ভাউচার তৈরি',
+        'voucher_created' => 'ক্রেডিট অর্ডার গ্রহণ (ভাউচার তৈরি)',
+        'installment_started' => 'কিস্তি শুরু হয়েছে (ডেলিভারি/কনফার্মের পর)',
         'delivery_otp' => 'ডেলিভারি কোড',
         'payment_success' => 'কিস্তি পেমেন্ট সফল',
         'topup_success' => 'ওয়ালেট টপআপ সফল',
@@ -73,7 +81,21 @@ class SmsText
         'delivery_assigned' => 'ডেলিভারি ম্যানকে অর্ডার দেওয়া',
         'reward' => 'রিওয়ার্ড জমা',
         'profit' => 'মেইন ব্যালেন্সের প্রফিট জমা',
+        'welcome' => 'স্বাগতম (নতুন অ্যাকাউন্ট)',
+        'kyc_submitted' => 'NID জমা হয়েছে (ক্রেডিট আবেদন)',
+        'kyc_approved' => 'NID অনুমোদিত, ক্রেডিট/কিস্তি চালু',
+        'kyc_rejected' => 'NID বাতিল',
+        'kyc_approved_field' => 'NID অনুমোদিত (দোকানদার — এরপর ফিল্ড যাচাই)',
+        'kyc_submitted_field' => 'NID জমা হয়েছে → ফিল্ড অফিসার পরিদর্শনে যাচাই করবেন',
     ];
+
+    /** SMS এর টাকা: 5000 → "5,000", 2500.5 → "2,500.50" (৳ চিহ্ন ছাড়া, লেখায় "টাকা" থাকে) */
+    public static function tk($amount): string
+    {
+        $v = round((float) $amount, 2);
+
+        return fmod($v, 1.0) == 0.0 ? number_format($v) : number_format($v, 2);
+    }
 
     public static function template(string $key): string
     {

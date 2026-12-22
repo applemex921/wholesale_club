@@ -35,7 +35,7 @@ class FieldVerificationService
     /** সুপারিশ করার জন্য লিমিটের অপশন (সেটিং credit_limit_options) */
     public static function limitOptions(): array
     {
-        return collect(explode(',', (string) Setting::get('credit_limit_options', '')))
+        return collect(explode(',', (string) \App\Support\Buyer::setting('credit_limit_options', ''))) // v6.0: কাস্টমারের আলাদা অপশন
             ->map(fn ($v) => (int) trim($v))->filter(fn ($v) => $v > 0)->unique()->sort()->values()->all();
     }
 
@@ -191,7 +191,12 @@ class FieldVerificationService
         if (Money::toPaisa($limit) <= 0) {
             throw new BusinessException(__('ক্রেডিট লিমিট ০ এর বেশি দিন।'));
         }
-        DB::transaction(function () use ($fv, $admin, $limit, $note) {
+        // v6.0: গ্রাহকের জমা দেওয়া NID অফিসার সরেজমিনে মিলিয়েছেন কিনা
+        $kyc = app(KycService::class);
+        if ($kyc->pendingFor($fv->shopkeeper) && ! $fv->latestVisit?->nid_matched) {
+            throw new BusinessException(__('ফিল্ড অফিসার এখনো NID মেলাননি ("NID মিলেছে" টিক নেই)। আবার পরিদর্শনে পাঠান বা বাতিল করুন।'));
+        }
+        DB::transaction(function () use ($fv, $admin, $limit, $note, $kyc) {
             $user = $fv->shopkeeper;
             $profile = $user->profile;
             if (! $profile->isApproved()) {
@@ -200,12 +205,16 @@ class FieldVerificationService
                 $user->update(['status' => 'active']);
                 ActivityLogService::log('shopkeeper.approved', $profile, [], ['via' => 'field_verification']);
             }
-            $this->credit->setLimit($user, $limit, 'ফিল্ড যাচাই ' . $fv->ref_no);
-            $profile->update(['credit_verified_at' => now(), 'credit_verified_by' => $admin->id]);
+            $kyc->completeByField($user, $admin, $limit, $fv->ref_no);
+            $profile->refresh();
+            \App\Support\Buyer::as($user->account_type, fn () => $this->credit->setLimit($user, $limit, 'ফিল্ড যাচাই ' . $fv->ref_no));
+            $profile->update(['credit_verified_at' => now(), 'credit_verified_by' => $admin->id]
+                // v6.0: অফিসার সরেজমিনে NID মিলিয়েছেন + NID নম্বর আছে → NID যাচাইও সম্পন্ন
+                + ($profile->nid_no && ! $profile->nid_verified_at ? ['nid_verified_at' => now()] : []));
             $fv->update(['status' => 'approved', 'approved_limit' => Money::fromPaisa(Money::toPaisa($limit)), 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $note]);
             ActivityLogService::log('field.approved', $fv, [], ['limit' => $fv->approved_limit, 'note' => $note]);
         });
-        $this->sms->send($fv->shopkeeper->phone, SmsText::get('credit_approved', ['amount' => Money::format($limit)]), 'credit_approved', $fv->shopkeeper_id);
+        $this->sms->send($fv->shopkeeper->phone, SmsText::get('credit_approved', ['amount' => SmsText::tk($limit)]), 'credit_approved', $fv->shopkeeper_id);
     }
 
     public function reject(FieldVerification $fv, User $admin, string $note): void
@@ -214,6 +223,7 @@ class FieldVerificationService
             throw new BusinessException(__('এই যাচাই বাতিল করা যাবে না।'));
         }
         $fv->update(['status' => 'rejected', 'decided_by' => $admin->id, 'decided_at' => now(), 'decision_note' => $note]);
+        app(KycService::class)->rejectByField($fv->shopkeeper, $admin, $note);
         ActivityLogService::log('field.rejected', $fv, [], ['note' => $note]);
         $this->sms->send($fv->shopkeeper->phone, SmsText::get('credit_rejected', ['reason' => $note]), 'credit_rejected', $fv->shopkeeper_id);
     }

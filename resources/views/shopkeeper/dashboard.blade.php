@@ -33,12 +33,15 @@
     ];
 @endphp
 
+{{-- v6.0: ফোনে অ্যাপের মতো হোম (বড় স্ক্রিনে নিচের আগের ডিজাইন) --}}
+@include('shopkeeper.partials.mobile-home')
+
 @include('partials.top-slider', ['role' => 'shopkeeper', 'feature' => 'sk.w_banners', 'welcome' => $welcome])
 @include('partials.notices', ['feature' => 'sk.w_notices'])
 
 {{-- ===== ১. হিরো ===== --}}
 @feature('sk.w_hero')
-<section class="hero">
+<section class="hero hidden! lg:block!">
     <div class="relative z-10 flex flex-col lg:flex-row lg:items-center gap-8">
         <div class="flex-1 min-w-0">
             <span class="chip"><x-icon name="house" class="w-3.5 h-3.5" /> {{ __('হোম') }} · {{ now()->translatedFormat('l, j F Y') }}</span>
@@ -73,7 +76,7 @@
 
 {{-- ===== ২. স্ট্যাট কার্ড ===== --}}
 @feature('sk.w_stats')
-<section class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
+<section class="hidden lg:grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
     <x-stat :label="__('মেইন ব্যালেন্স (রিচার্জ)')" i3d="purse" color="violet">
         <x-money :amount="$user->wallet_balance" />
         <x-slot:hint>
@@ -128,7 +131,7 @@
         \App\Support\Features::on('sk.statement') ? [route('statement'), 'page_facing_up', 'violet', __('স্টেটমেন্ট'), __('সব লেনদেনের হিসাব')] : null,
     ]);
 @endphp
-<section class="grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
+<section class="hidden lg:grid grid-cols-2 xl:grid-cols-4 gap-3 sm:gap-5">
     @foreach ($quick as [$url, $icon, $color, $title, $sub])
         <a href="{{ $url }}" class="card p-3.5! sm:p-4! flex items-center gap-3 hover:-translate-y-0.5 hover:shadow-xl hover:border-brand-200 dark:hover:border-brand-500/30 transition group">
             <span class="i3d-tile"><x-i3d :name="$icon" /></span>

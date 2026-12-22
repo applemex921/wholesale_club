@@ -92,6 +92,10 @@ class Setting extends Model
         'shurjopay_username' => '',
         'shurjopay_password' => '',
         'shurjopay_prefix' => 'WCB',
+        'paystation_enabled' => '0',             // PayStation (বিকাশ/নগদ/রকেট/উপায়/সব কার্ড/ব্যাংক)
+        'paystation_sandbox' => '1',
+        'paystation_merchant_id' => '',
+        'paystation_password' => '',
         'stripe_enabled' => '0',                 // Stripe — আন্তর্জাতিক কার্ড (বিদেশি কোম্পানি অ্যাকাউন্ট লাগে)
         'stripe_sandbox' => '1',                 // শুধু দেখানোর জন্য: sk_test_ কী = টেস্ট, sk_live_ = লাইভ
         'stripe_secret_key' => '',
@@ -153,7 +157,17 @@ class Setting extends Model
         'credit_grow_percent' => '5',            // সময়মতো শোধ করা ক্রেডিট / মেইন ব্যালেন্সে কেনাকাটার কত % লিমিটে যোগ হবে
         'credit_grow_cap' => '100000',           // ক্রেডিট লিমিট সর্বোচ্চ কত পর্যন্ত অটো বাড়বে
         'min_order_amount' => '0',               // সর্বনিম্ন অর্ডার (মেইন ব্যালেন্স/অনলাইন), 0 = নেই
-        'min_order_credit' => '0',               // সর্বনিম্ন ক্রেডিট অর্ডার, 0 = নেই
+        'min_order_credit' => '0',
+        // ---- v6.0 সাধারণ কাস্টমার (খালি রাখলে দোকানদারের সেটিংই) ----
+        'customer_enabled' => '1',               // রেজিস্ট্রেশনে "সাধারণ কাস্টমার" অপশন
+        'customer_credit_enabled' => '1',        // সাধারণ কাস্টমার ক্রেডিট/কিস্তিতে কিনতে পারবে
+        'loan_tenors_customer' => '[{"days":10,"percent":3,"reward":0.5},{"days":20,"percent":5,"reward":0.75},{"days":30,"percent":8,"reward":1}]',
+        'credit_limit_options_customer' => '1000,2000,5000,10000',
+        'min_order_amount_customer' => '',
+        'min_order_credit_customer' => '',
+        'credit_requires_nid' => '1',            // ক্রেডিট/কিস্তির আগে NID জমা + অ্যাডমিন অনুমোদন
+        'otp_login' => '1',                      // দোকানদার/কাস্টমার লগইন: মোবাইল + OTP (পাসওয়ার্ড লাগে না)
+        'welcome_sms' => '1',                    // নতুন অ্যাকাউন্টে স্বাগতম SMS               // সর্বনিম্ন ক্রেডিট অর্ডার, 0 = নেই
         'loan_tenor_enabled' => '1',             // ১০/২০/৩০ দিনের লোন (বন্ধ করলে আগের দৈনিক কিস্তি)
         'loan_tenors' => '[{"days":10,"percent":2,"reward":0.5},{"days":20,"percent":4,"reward":0.75},{"days":30,"percent":6,"reward":1}]',
         'loan_early_days' => '1',                // নির্ধারিত শেষ দিনের অন্তত কত দিন আগে পুরো শোধ করলে রিওয়ার্ড
@@ -172,7 +186,7 @@ class Setting extends Model
     public const SECRETS = [
         'sms_api_key', 'sms_password', 'sms_twilio_token',
         'sslc_store_password', 'bkash_app_key', 'bkash_app_secret', 'bkash_password',
-        'nagad_merchant_private_key', 'aamarpay_signature_key', 'shurjopay_password',
+        'nagad_merchant_private_key', 'aamarpay_signature_key', 'shurjopay_password', 'paystation_password',
         'stripe_secret_key', 'stripe_webhook_secret',
     ];
 

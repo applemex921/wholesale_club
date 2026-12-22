@@ -24,9 +24,9 @@
         ['calendar-days', __('কিস্তি ও ডিউ ট্র্যাকিং'), __('ওভারডিউ হলে সাথে সাথে জানবেন')],
         ['headset', __('সাপোর্ট টিকেট'), __('দোকানদারের প্রশ্নের উত্তর এক জায়গায়')],
     ] : [
-        ['credit-card', __('বাকিতে পাইকারি কেনাকাটা'), __('অনুমোদিত লিমিট পর্যন্ত ক্রেডিট')],
+        ['user-plus', __('সহজ রেজিস্ট্রেশন'), __('নাম, মোবাইল, ঠিকানা — OTP দিয়েই লগইন')],
+        ['credit-card', __('বাকিতে পাইকারি কেনাকাটা'), __('NID অনুমোদনের পর ক্রেডিট/কিস্তি')],
         ['calendar-days', __('সহজ দৈনিক কিস্তি'), __('নিজের সুবিধামতো কিস্তি বাছাই')],
-        ['truck', __('দোকানে ডেলিভারি'), __('আপনার এলাকার শপ থেকে')],
         ['wallet', __('ওয়ালেট ও অনলাইন পেমেন্ট'), __('বিকাশ, নগদ, রকেট ও সব ব্যাংকের কার্ড')],
     ];
 @endphp
@@ -62,7 +62,7 @@
         </div>
 
         <div class="relative flex items-center justify-between text-xs text-white/50">
-            <span>© {{ date('Y') }} {{ $company }} · v3.1</span>
+            <span>© {{ date('Y') }} {{ $company }}</span>
             <span class="flex items-center gap-1.5"><x-icon name="lock" class="w-3.5 h-3.5" /> {{ __('নিরাপদ ও এনক্রিপ্টেড') }}</span>
         </div>
     </aside>
@@ -70,11 +70,12 @@
     {{-- ===== ডান: ফর্ম ===== --}}
     <main class="relative flex flex-col min-h-screen">
         <div class="flex items-center justify-between gap-3 p-5 sm:p-6">
-            <a href="{{ route('home') }}" class="flex items-center gap-2.5 lg:invisible">
-                <img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-11 h-11 object-contain">
-                <span class="font-extrabold text-slate-900 dark:text-white">{{ $company }}</span>
+            <a href="{{ route('home') }}" class="flex items-center gap-2.5 lg:invisible min-w-0">
+                <img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-11 h-11 object-contain shrink-0">
+                <span class="font-extrabold text-slate-900 dark:text-white truncate hidden sm:block">{{ $company }}</span>
             </a>
-            <div class="flex items-center gap-2">
+            <div class="flex items-center gap-1.5 sm:gap-2">
+                @unless ($isAdminPanel) @include('partials.get-app') @endunless
                 @include('partials.lang-toggle')
                 @include('partials.theme-toggle')
             </div>

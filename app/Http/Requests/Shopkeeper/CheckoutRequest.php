@@ -8,7 +8,7 @@ use Illuminate\Foundation\Http\FormRequest;
 /**
  * চেকআউট ফর্ম।
  *   items[product_id] = পরিমাণ (চেকআউট পেজেই +/- করা যায়)
- *   payment_type: wallet / gateway (online_gateway: bkash / nagad / card_{id} / sslcommerz / aamarpay / shurjopay) / manual (বিকাশ/নগদ/রকেট/ব্যাংকে পাঠিয়ে TrxID) / credit
+ *   payment_type: wallet / gateway (online_gateway: bkash / nagad / card_{id} / sslcommerz / aamarpay / shurjopay / paystation) / manual (বিকাশ/নগদ/রকেট/ব্যাংকে পাঠিয়ে TrxID) / credit
  *   ক্রেডিট: দৈনিক কিস্তি, ছবি (ক্যামেরা বা ফাইল), সিগনেচার, শর্তে সম্মতি বাধ্যতামূলক
  *   coupon_code: ঐচ্ছিক
  */
@@ -24,12 +24,12 @@ class CheckoutRequest extends FormRequest
         $rules = [
             'items' => ['required', 'array', 'min:1', 'max:200'],
             'items.*' => ['required', 'integer', 'min:0', 'max:100000'],
-            'payment_type' => ['required', 'in:wallet,gateway,credit,manual'],
+            'payment_type' => ['required', 'in:wallet,gateway,credit,manual,reward'],
             'online_gateway' => ['nullable', 'string', 'max:30'],
             'coupon_code' => ['nullable', 'string', 'max:30'],
             'client_key' => ['nullable', 'string', 'max:64'],
             'customer_name' => ['required', 'string', 'max:120'],
-            'business_name' => ['required', 'string', 'max:150'],
+            'business_name' => [$this->user()?->isCustomer() ? 'nullable' : 'required', 'string', 'max:150'], // v6.0: কাস্টমারের দোকান নেই
             'address' => ['required', 'string', 'max:255'],
             'contact_phone' => ['required', 'regex:/^01[3-9][0-9]{8}$/'],
             'alt_phone' => ['nullable', 'regex:/^01[3-9][0-9]{8}$/'],

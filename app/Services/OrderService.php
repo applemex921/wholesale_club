@@ -30,7 +30,7 @@ use Illuminate\Support\Facades\Hash;
  */
 class OrderService
 {
-    public const PAYMENT_TYPES = ['wallet', 'gateway', 'credit', 'manual'];
+    public const PAYMENT_TYPES = ['wallet', 'gateway', 'credit', 'manual', 'reward'];
 
     public function __construct(
         private StockService $stock,
@@ -83,6 +83,12 @@ class OrderService
      */
     public function place(User $shopkeeper, array $items, string $paymentType, array $extra = []): Order
     {
+        // v6.0: দাম/মেয়াদ/সর্বনিম্ন অর্ডার — ক্রেতার ধরন (দোকানদার / সাধারণ কাস্টমার) অনুযায়ী
+        return \App\Support\Buyer::as($shopkeeper->account_type, fn () => $this->placeFor($shopkeeper, $items, $paymentType, $extra));
+    }
+
+    private function placeFor(User $shopkeeper, array $items, string $paymentType, array $extra = []): Order
+    {
         $profile = $shopkeeper->profile;
         if (! $profile?->shop_id) {
             throw new BusinessException(__('আপনার এলাকার কোনো শপ নির্ধারিত নেই।'));
@@ -124,7 +130,7 @@ class OrderService
                 $product = Product::where('status', 'active')->findOrFail($productId);
                 // Business rule 10: শুধু নিজের শপে স্টক থাকা প্রোডাক্ট
                 $inShop = ShopStock::where('shop_id', $profile->shop_id)->where('product_id', $productId)->exists();
-                if (! $inShop || $qty <= 0) {
+                if (! $inShop || $qty <= 0 || ! $product->visibleTo()) {
                     throw new BusinessException(__(':name আপনার শপে পাওয়া যায় না।', ['name' => $product->name]));
                 }
                 // v5.0: জেলাভিত্তিক প্রোডাক্ট — অন্য জেলার প্রোডাক্ট কেনা যাবে না
@@ -221,9 +227,12 @@ class OrderService
             // ক্যাশব্যাক অফার থাকলে "pending" রেকর্ড (ডেলিভারি / পুরো কিস্তি শোধের পর ওয়ালেটে জমা)
             $this->cashback->attach($order);
 
-            if ($paymentType === 'wallet' || Money::toPaisa($total) === 0) {
+            if ($paymentType === 'wallet' || $paymentType === 'reward' || Money::toPaisa($total) === 0) {
                 if (Money::toPaisa($total) > 0) {
-                    $this->wallet->debit($shopkeeper, $total, 'order', $order, 'অর্ডার ' . $order->order_no);
+                    // v6.0: মেইন ব্যালেন্স থেকে নিলে মেইন ব্যালেন্স কমে, রিওয়ার্ড থেকে নিলে রিওয়ার্ড ব্যালেন্স কমে
+                    $paymentType === 'reward'
+                        ? $this->rewards->debit($shopkeeper, $total, 'order', $order, 'অর্ডার ' . $order->order_no)
+                        : $this->wallet->debit($shopkeeper, $total, 'order', $order, 'অর্ডার ' . $order->order_no);
                 }
                 $order->update(['payment_status' => 'paid']);
             }
@@ -267,7 +276,7 @@ class OrderService
     /** সর্বনিম্ন অর্ডার (সেটিং min_order_amount / min_order_credit) */
     public static function minOrder(string $paymentType): string
     {
-        return Money::fromPaisa(Money::toPaisa(Setting::get($paymentType === 'credit' ? 'min_order_credit' : 'min_order_amount', 0)));
+        return Money::fromPaisa(Money::toPaisa(\App\Support\Buyer::setting($paymentType === 'credit' ? 'min_order_credit' : 'min_order_amount', 0) ?: 0));
     }
 
     /** MOQ ও প্যাক সাইজ (PDF v1.1 B4) */
@@ -429,7 +438,10 @@ class OrderService
             $this->stock->releaseForOrder($order);
 
             if ($order->payment_status === 'paid' && Money::toPaisa($order->total) > 0) {
-                $this->wallet->credit($order->shopkeeper, $order->total, 'refund', $order, 'ক্যানসেল রিফান্ড ' . $order->order_no);
+                // যে ব্যালেন্স থেকে কাটা হয়েছিল, সেখানেই ফেরত
+                $order->payment_type === 'reward'
+                    ? $this->rewards->credit($order->shopkeeper, $order->total, 'refund', $order, 'ক্যানসেল রিফান্ড ' . $order->order_no)
+                    : $this->wallet->credit($order->shopkeeper, $order->total, 'refund', $order, 'ক্যানসেল রিফান্ড ' . $order->order_no);
             }
 
             if ($order->payment_type === 'credit' && $order->plan) {

@@ -126,6 +126,28 @@ class GatewayCatalog
                 ],
                 'docs' => 'https://shurjopay.com.bd/developers',
             ],
+            'paystation' => [
+                'name' => 'PayStation',
+                'title' => 'PayStation',
+                'logo' => 'images/pay/card.svg',
+                'color' => '#1a56db',
+                'desc' => __('বিকাশ, নগদ, রকেট, উপায়, সব কার্ড ও ব্যাংক — এক গেটওয়েতে (PayStation)'),
+                'enabled' => 'paystation_enabled',
+                'sandbox' => 'paystation_sandbox',
+                'ready' => Gateway::paystationReady(),
+                'fields' => [
+                    ['key' => 'paystation_merchant_id', 'label' => 'Merchant ID', 'max' => 100, 'placeholder' => '104-1653730183'],
+                    ['key' => 'paystation_password', 'label' => 'Password', 'secret' => true, 'max' => 200],
+                ],
+                'urls' => ['Callback URL' => url('/payment/paystation') . '/{tran}', 'IPN URL' => route('payment.paystation.ipn')],
+                'steps' => [
+                    __('paystation.com.bd এ মার্চেন্ট অ্যাকাউন্টের জন্য আবেদন করুন; অনুমোদনের পর Merchant ID ও Password পাবেন।'),
+                    __('টেস্ট করতে "স্যান্ডবক্স" টিক রেখে PayStation এর দেওয়া স্যান্ডবক্স Merchant ID ও Password বসান, তারপর "সংযোগ পরীক্ষা" চাপুন।'),
+                    __('উপরের IPN URL টা PayStation কে দিন (মার্চেন্ট প্যানেল বা সাপোর্ট)। পেমেন্ট সফল হলে PayStation সরাসরি জানায়, ব্রাউজার বন্ধ হলেও টাকা যোগ হয়।'),
+                    __('লাইভ তথ্য পেলে বসিয়ে "স্যান্ডবক্স" টিক তুলে দিন। প্রতিটি পেমেন্ট PayStation এর সার্ভার থেকে যাচাই করে তবেই টাকা যোগ হয়।'),
+                ],
+                'docs' => 'https://paystation.com.bd/documentation',
+            ],
             'stripe' => [
                 'name' => 'Stripe',
                 'title' => __('আন্তর্জাতিক পেমেন্ট গেটওয়ে (Stripe)'),
@@ -155,7 +177,7 @@ class GatewayCatalog
     }
 
     /** চেকআউটে যে কী দিয়ে গেটওয়ে চেনা হয় (card_{id} বাদে) */
-    public const KEYS = ['bkash', 'nagad', 'sslcommerz', 'aamarpay', 'shurjopay', 'stripe'];
+    public const KEYS = ['bkash', 'nagad', 'sslcommerz', 'aamarpay', 'shurjopay', 'paystation', 'stripe'];
 
     /**
      * প্রতিটি গেটওয়ের "দেখানো ও চার্জ" সেটিং (সেটিং কী: gw_{gateway}_{field}):
@@ -205,9 +227,11 @@ class GatewayCatalog
             'sslcommerz' => 'SSLCommerz',
             'aamarpay' => 'aamarPay',
             'shurjopay' => 'shurjoPay',
+            'paystation' => 'PayStation',
             'stripe' => 'Stripe',
             'manual' => __('ম্যানুয়াল / ক্যাশ'),
             'wallet' => __('ওয়ালেট'),
+            'reward' => __('রিওয়ার্ড ব্যালেন্স'),
             'card' => __('ব্যাংক কার্ড'),
             default => $gateway,
         };

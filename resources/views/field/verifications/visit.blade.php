@@ -11,6 +11,8 @@
         @if ($errors->any())<div class="alert alert-error"><x-icon name="circle-alert" class="w-5 h-5" /><div>@foreach ($errors->all() as $e)<div>{{ $e }}</div>@endforeach</div></div>@endif
         @if ($fv->return_note)<div class="alert alert-warn"><x-icon name="undo-2" class="w-5 h-5" /> <div><b>{{ __('আবার দেখতে হবে') }}:</b> {{ $fv->return_note }}</div></div>@endif
 
+        @include('field.verifications.partials.nid-kyc')
+
         {{-- ১. লোকেশন --}}
         <div class="card space-y-3">
             <div class="card-title flex items-center gap-2"><span class="w-7 h-7 rounded-full bg-brand-600 text-white grid place-items-center text-sm">১</span> {{ __('দোকানের লোকেশন (GPS)') }}</div>

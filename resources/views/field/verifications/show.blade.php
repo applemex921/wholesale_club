@@ -43,6 +43,8 @@
         @if ($fv->return_note)<div class="mt-3 rounded-xl bg-amber-50 dark:bg-amber-500/10 p-3 text-sm text-amber-800 dark:text-amber-200"><b>{{ __('আবার ভিজিটের কারণ') }}:</b> {{ $fv->return_note }}</div>@endif
     </div>
 
+    @include('field.verifications.partials.nid-kyc')
+
     {{-- ভিজিট রিপোর্ট --}}
     @forelse ($fv->visits as $v)
         <div class="card space-y-4">

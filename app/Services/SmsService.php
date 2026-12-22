@@ -21,7 +21,7 @@ use App\Services\Sms\SslWirelessDriver;
 class SmsService
 {
     /** আসল SMS পাঠানো প্রোভাইডারগুলো (log = টেস্ট মোড, SMS যায় না) */
-    public const REAL_DRIVERS = ['bulksmsbd', 'smsnetbd', 'greenweb', 'sslwireless', 'twilio', 'custom'];
+    public const REAL_DRIVERS = ['mram', 'bulksmsbd', 'smsnetbd', 'greenweb', 'sslwireless', 'twilio', 'custom'];
 
     public function send(string $phone, string $message, string $type, ?int $userId = null, bool $now = false): bool
     {
@@ -75,6 +75,7 @@ class SmsService
         $cfg = \App\Support\Gateway::sms(); // সুপার অ্যাডমিনের সেটিং, না থাকলে .env
 
         return match ($cfg['driver']) {
+            'mram' => new \App\Services\Sms\MramDriver($cfg),
             'bulksmsbd' => new BulkSmsBdDriver($cfg),
             'greenweb' => new GreenwebDriver($cfg),
             'sslwireless' => new SslWirelessDriver($cfg),

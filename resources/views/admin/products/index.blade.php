@@ -7,6 +7,7 @@
         <input name="q" value="{{ request('q') }}" class="input w-48" placeholder="{{ __('নাম / SKU') }}">
         <select name="category_id" class="input w-44"><option value="">{{ __('সব ক্যাটাগরি') }}</option>
             @foreach ($categories as $c)<option value="{{ $c->id }}" @selected(request('category_id') == $c->id)>{{ $c->name }}</option>@endforeach</select>
+        <select name="audience" class="input w-44"><option value="">{{ __('সব ক্রেতা') }}</option>@foreach (\App\Models\Product::audienceLabels() as $k => $lbl)@continue($k === 'all')<option value="{{ $k }}" @selected(request('audience') === $k)>{{ $lbl }}</option>@endforeach<option value="all" @selected(request('audience') === 'all')>{{ __('সবার জন্য') }}</option></select>
         <select name="status" class="input w-36"><option value="">{{ __('সব স্ট্যাটাস') }}</option><option value="active" @selected(request('status')==='active')>{{ __('সক্রিয়') }}</option><option value="inactive" @selected(request('status')==='inactive')>{{ __('নিষ্ক্রিয়') }}</option></select>
         @if (auth()->user()->isShopManager() || auth()->user()->isZonalManager())<label class="flex items-center gap-1 text-sm"><input type="checkbox" name="mine" value="1" class="check" @checked(request('mine'))> {{ __('শুধু আমার যোগ করা') }}</label>
         @else<select name="added_by" class="input w-44"><option value="">{{ __('সবার যোগ করা') }}</option><option value="managers" @selected(request('added_by') === 'managers')>{{ __('শপ ম্যানেজারের যোগ করা') }}</option></select>@endif
@@ -27,8 +28,10 @@
                     @if ($p->images_count > 1)<span class="absolute -bottom-1 -right-1 rounded-full bg-slate-900/80 text-white text-[10px] font-bold px-1.5">{{ $p->images_count }}</span>@endif</div></td>
                 <td>{{ $p->name }}@if ($p->shop_id)<div class="text-[11px] text-violet-600">{{ __('যোগ করেছে') }}: {{ $p->creator?->name }} · {{ $p->ownerShop?->name }}</div>@endif @if ($p->cost_price !== null)<div class="text-[11px] text-slate-500">{{ __('শেষ কেনা দাম') }}: <x-money :amount="$p->cost_price" /></div>@endif
                     <div class="text-[11px] {{ $p->isNationwide() ? 'text-emerald-600' : 'text-brand-600' }}"><x-icon name="map-pin" class="w-3 h-3 inline" /> {{ $p->areaLabel(2) }}@if ($p->supplier) · <x-icon name="store" class="w-3 h-3 inline" /> {{ $p->supplier->business_name }}@endif</div></td><td class="text-xs">{{ $p->sku }}</td><td>{{ $p->category?->name }}</td>
-                <td class="whitespace-nowrap"><span class="font-bold"><x-money :amount="$p->salePrice()" /></span>
-                    @if ((float) $p->discount_percent > 0)<div class="text-xs"><s class="text-slate-400"><x-money :amount="$p->price" /></s> <span class="badge bg-rose-500 text-white">-{{ $p->discountBadge() }}%</span></div>@endif</td><td>{{ $p->unit }}</td><td><x-status :value="$p->status" /></td>
+                <td class="whitespace-nowrap"><span class="font-bold"><x-money :amount="$p->salePrice('shop')" /></span>
+                    @if ($p->audience === 'shop')<div><span class="badge bg-amber-100 text-amber-700">{{ __('শুধু দোকানদার') }}</span></div>@elseif ($p->audience === 'customer')<div><span class="badge bg-sky-100 text-sky-700">{{ __('শুধু সাধারণ কাস্টমার') }}</span></div>@endif
+                    @if ($p->audience !== 'shop' && $p->customer_price !== null)<div class="text-[11px] text-sky-600">{{ __('কাস্টমার') }}: <x-money :amount="$p->salePrice('customer')" /></div>@endif
+                    @if ((float) $p->discount_percent > 0)<div class="text-xs"><s class="text-slate-400"><x-money :amount="$p->basePrice('shop')" /></s> <span class="badge bg-rose-500 text-white">-{{ $p->discountBadge() }}%</span></div>@endif</td><td>{{ $p->unit }}</td><td><x-status :value="$p->status" /></td>
                 <td class="whitespace-nowrap">
                     @if (! auth()->user()->isAdmin() && (int) $p->created_by === auth()->id() && \App\Support\Features::on('mg.product_add'))
                         <a href="{{ route('admin.products.edit', $p) }}" class="btn btn-sm">{{ __('এডিট') }}</a>

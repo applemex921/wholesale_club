@@ -43,12 +43,12 @@ class Banner extends Model
 
     public const THEMES = ['violet', 'emerald', 'sunset', 'navy', 'ocean', 'rose'];
 
-    protected $fillable = ['title', 'subtitle', 'image_path', 'link_url', 'button_text', 'audience', 'theme', 'sort', 'is_active', 'starts_at', 'ends_at', 'placement', 'area_scope'];
+    protected $fillable = ['title', 'subtitle', 'image_path', 'link_url', 'button_text', 'audience', 'theme', 'sort', 'is_active', 'starts_at', 'ends_at', 'placement', 'area_scope', 'side_logo', 'show_app_button'];
 
     /** কোথায় দেখাবে: dashboard (লগইনের পরে), home (হোম পেজ), both */
     public const PLACEMENTS = ['dashboard', 'home', 'both'];
 
-    protected $casts = ['is_active' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime'];
+    protected $casts = ['show_app_button' => 'boolean', 'is_active' => 'boolean', 'starts_at' => 'datetime', 'ends_at' => 'datetime'];
 
     /** এই রোলের জন্য এখন চালু ব্যানারগুলো */
     public function scopeLiveFor($q, string $role)
@@ -73,5 +73,22 @@ class Banner extends Model
     public function imageUrl(): ?string
     {
         return $this->image_path ? asset('storage/' . $this->image_path) : null;
+    }
+
+    /** ব্যানারের ডান পাশের লোগো/ছবি: 'site' = সাইটের লোগো, আপলোড করা ছবি, অথবা কিছু না */
+    public function sideLogoUrl(): ?string
+    {
+        $v = (string) $this->side_logo;
+        if ($v === '') {
+            return null;
+        }
+
+        return $v === 'site' ? \App\Support\Brand::logo() : asset('storage/' . \App\Support\Brand::cleanLogoPath($v)); // সাদা কোনা বাদ
+    }
+
+    /** সাইটের লোগো না হলে আপলোড করা ছবির পাথ */
+    public function sideLogoPath(): ?string
+    {
+        return in_array((string) $this->side_logo, ['', 'site'], true) ? null : $this->side_logo;
     }
 }

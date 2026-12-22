@@ -1,18 +1,18 @@
 {{--
 | হেডারের "অ্যাপ নিন / ফ্রি ডাউনলোড" বাটন + পপআপ। v5.1: যেটা সেট করা আছে শুধু সেটাই দেখায় (সর্বোচ্চ ৩টা) —
 |   ১. "ফোনের অ্যাপ (Android APK)"     → সেটআপে রিলিজ APK দিলে। চাপলেই APK ডাউনলোড।
-|   ২. "ল্যাপটপ / কম্পিউটার অ্যাপ"      → সেটআপে Laravel PWA Kit (.zip) দিলে। চাপলেই ব্রাউজারের Install বক্স
+|   ২. "ডাউনলোড অ্যাপ"                  → সেটআপে Laravel PWA Kit (.zip) দিলে (v6.0: আগে লেখা ছিল "ল্যাপটপ / কম্পিউটার অ্যাপ")। চাপলেই ব্রাউজারের Install বক্স
 |                                         (না এলে সেই ডিভাইসের ধাপগুলো দেখায়; আইফোনে Share → Add to Home Screen)।
 |   ৩. "Google Play Store থেকে ডাউনলোড" → সেটআপে প্লে-স্টোর লিংক দিলে।
 | ফাইল/লিংক সেট করার জায়গা: সুপার অ্যাডমিন → সেটআপ → অ্যাপ ডাউনলোড। কিট zip কখনো ডাউনলোড হয় না।
 | নিজেদের অ্যাপের (APK/WebView) ভেতরে এবং ইনস্টল করা অ্যাপে এই বাটন দেখায় না — Brand::inApp() দেখুন।
 --}}
 @php
-    // যেটা সেট করা আছে শুধু সেটাই দেখায়: APK দিলে ফোনের অ্যাপ, কিট দিলে ল্যাপটপ/কম্পিউটার, লিংক দিলে Play Store
+    // যেটা সেট করা আছে শুধু সেটাই দেখায়: APK দিলে ফোনের অ্যাপ, কিট দিলে "ডাউনলোড অ্যাপ", লিংক দিলে Play Store
     $app = \App\Support\Brand::app();
     $opts = array_filter([
         'apk' => $app['apk'] ? [__('ফোনের অ্যাপ (Android APK)'), __('চাপলেই ফোনে ডাউনলোড হয়ে ইনস্টল'), trim(($app['apk_size'] ?? '') . ($app['version'] ? ' · v' . $app['version'] : ''), ' ·'), 'mobile_phone_with_arrow', 'from-emerald-500 to-teal-600', __('ডাউনলোড')] : null,
-        'web' => $app['kit'] ? [__('ল্যাপটপ / কম্পিউটার অ্যাপ'), __('এক ক্লিকে ইনস্টল — কোনো ফাইল ডাউনলোড লাগে না'), __('Windows · Mac · Linux · iPhone'), 'laptop', 'from-sky-500 to-indigo-600', __('ইনস্টল')] : null,
+        'web' => $app['kit'] ? [__('ডাউনলোড অ্যাপ'), __('এক ক্লিকে ডাউনলোড ও ইনস্টল, সাথে সাথে খুলবে'), '', 'mobile_phone_with_arrow', 'from-sky-500 to-indigo-600', __('ডাউনলোড')] : null,
     ]);
     $total = count($opts) + ($app['playstore'] ? 1 : 0);
     $cols = [1 => '', 2 => 'sm:grid-cols-2', 3 => 'sm:grid-cols-3'][$total] ?? '';
@@ -92,7 +92,7 @@
                         </ol>
                     </div>
                     <div x-show="waiting" x-cloak class="{{ $span }} rounded-2xl bg-sky-50 dark:bg-sky-500/10 text-sky-700 dark:text-sky-300 p-3 text-sm font-semibold">{{ __('ইনস্টল প্রস্তুত হচ্ছে… এক মুহূর্ত') }}</div>
-                    <div x-show="installed" x-cloak class="{{ $span }} rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 p-3 text-sm font-semibold">{{ __('অ্যাপটি এই কম্পিউটারে আগেই ইনস্টল করা আছে। ডেস্কটপ / স্টার্ট মেনু থেকে খুলুন, অথবা ঠিকানার ঘরের ডানে “অ্যাপে খুলুন” আইকনে চাপুন।') }}</div>
+                    <div x-show="installed" x-cloak class="{{ $span }} rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 p-3 text-sm font-semibold">{{ __('অ্যাপটি এই ডিভাইসে আগেই ইনস্টল করা আছে। হোমস্ক্রিন, ডেস্কটপ বা স্টার্ট মেনু থেকে খুলুন, অথবা ঠিকানার ঘরের ডানে “অ্যাপে খুলুন” আইকনে চাপুন।') }}</div>
                     <div x-show="done" x-cloak class="{{ $span }} rounded-2xl bg-emerald-50 dark:bg-emerald-500/10 text-emerald-700 dark:text-emerald-300 p-3 text-sm font-semibold">{{ __('অ্যাপ ইনস্টল হচ্ছে — হোমস্ক্রিন / ডেস্কটপে দেখুন।') }}</div>
             </div>
         </div>

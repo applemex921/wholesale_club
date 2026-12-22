@@ -64,6 +64,7 @@ class CreditService
     /** ফিল্ড অফিসারের যাচাই + অ্যাডমিন অনুমোদন হয়েছে কিনা (সেটিং বন্ধ থাকলে সবসময় true) */
     public function isFieldVerified(User $user): bool
     {
+        // v6.0: দোকানদার ও সাধারণ কাস্টমার — দুজনেরই ফিল্ড অফিসারের পরিদর্শন + অ্যাডমিন অনুমোদন
         return ! Setting::enabled('credit_requires_field_verification') || $user->profile?->credit_verified_at !== null;
     }
 
@@ -81,6 +82,20 @@ class CreditService
     public function eligibility(User $user): array
     {
         $fail = fn (string $code, string $reason) => ['ok' => false, 'reason' => $reason, 'code' => $code];
+        // v6.0: সাধারণ কাস্টমারের ক্রেডিট/কিস্তি অ্যাডমিন বন্ধ রাখতে পারেন
+        if ($user->isCustomer() && ! Setting::enabled('customer_credit_enabled')) {
+            return $fail('disabled', __('সাধারণ কাস্টমারের জন্য ক্রেডিট/কিস্তি এখন বন্ধ আছে।'));
+        }
+        // v6.0: NID জমা + অ্যাডমিন অনুমোদন ছাড়া ক্রেডিট/কিস্তি নয় (দোকানদার ও সাধারণ কাস্টমার দুজনেরই)
+        if (Setting::enabled('credit_requires_nid') && ! $user->profile?->nid_verified_at) {
+            if (\App\Models\KycRequest::where('user_id', $user->id)->where('status', 'pending')->exists()) {
+                return $fail('nid', Setting::enabled('credit_requires_field_verification')
+                    ? __('আপনার NID জমা হয়েছে। ফিল্ড অফিসার পরিদর্শনে এসে যাচাই করলে ক্রেডিট ব্যালেন্স চালু হবে।')
+                    : __('আপনার NID জমা হয়েছে। অ্যাডমিন যাচাই করলে ক্রেডিট ব্যালেন্স চালু হবে।'));
+            }
+
+            return $fail('nid', __('ক্রেডিট ব্যালেন্স চালু করতে আপনার NID জমা দিন। ফিল্ড অফিসার যাচাই করলেই চালু হবে।'));
+        }
         if ($user->status !== 'active' || ! $user->profile?->isApproved()) {
             return $fail('account', __('ক্রেডিটে কিনতে অ্যাকাউন্ট অনুমোদিত (approved) হতে হবে।'));
         }

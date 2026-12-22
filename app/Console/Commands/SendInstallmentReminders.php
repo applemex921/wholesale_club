@@ -31,7 +31,7 @@ class SendInstallmentReminders extends Command
             $amount = $items->sum(fn ($i) => (float) $i->due());
             // ছোট, ২৪ ঘণ্টা মেয়াদি, শুধু ওই দোকানদারের জন্য লিংক (PDF v1.1 A13)
             $link = \App\Http\Controllers\PayLinkController::make($user);
-            $sms->send($user->phone, \App\Support\SmsText::get('reminder', ['due' => $amount, 'link' => $link]), 'due_reminder', $user->id);
+            $sms->send($user->phone, \App\Support\SmsText::get('reminder', ['due' => \App\Support\SmsText::tk($amount), 'link' => $link]), 'due_reminder', $user->id);
         }
         $this->info($due->count() . ' reminder(s) queued.');
 

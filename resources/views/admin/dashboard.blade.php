@@ -43,6 +43,43 @@
 @endphp
 
 @feature('mg.w_hero')
+    {{-- v6.0: ফোনে "কমান্ড সেন্টার" (অ্যাপের মতো) — আজকের বিক্রি, সক্রিয় শপ, আদায়, বকেয়া, অনুমোদনের অপেক্ষায় --}}
+    @php
+        $kycWait = $isAdmin ? \App\Models\KycRequest::where('status', 'pending')->with('user:id,name,account_type')->latest('id')->take(3)->get() : collect();
+    @endphp
+    <div class="lg:hidden space-y-3">
+        <div>
+            <div class="text-xs font-semibold text-slate-500">{{ $isAdmin ? __('সুপার অ্যাডমিন') : __('শপ ম্যানেজার') }}@if ($stats['shop_name']) · {{ $stats['shop_name'] }}@endif</div>
+            <div class="flex items-center justify-between"><div class="text-xl font-extrabold text-slate-900 dark:text-white">{{ __('কমান্ড সেন্টার') }}</div>
+                <span class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300 px-2.5 py-1 text-[11px] font-bold"><span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span> {{ __('লাইভ') }}</span></div>
+        </div>
+        <div class="m-balance">
+            <div class="relative z-10">
+                <div class="text-sm text-white/80 font-semibold">{{ __('আজকের মোট বিক্রি') }}</div>
+                <div class="mt-1 text-[34px] leading-none font-extrabold">{{ $tk($stats['today_sales']) }}</div>
+                <div class="mt-1 text-xs text-white/70">{{ __(':n টি অর্ডার', ['n' => $stats['today_orders']]) }} · {{ __('আদায়') }} {{ $tk($stats['today_collection']) }}</div>
+                <svg viewBox="0 0 300 60" class="mt-3 w-full h-12" preserveAspectRatio="none" aria-hidden="true"><path d="M0 45 C40 30 60 50 100 38 S160 20 200 30 S260 10 300 22" fill="none" stroke="rgba(255,255,255,.85)" stroke-width="3" stroke-linecap="round"/><circle cx="200" cy="30" r="5" fill="#fcd34d"/></svg>
+            </div>
+        </div>
+        <div class="grid grid-cols-3 gap-2.5">
+            <a href="{{ route('admin.shop-reports.index') }}" class="m-card p-3!"><div class="text-[11px] text-slate-500">{{ __('সক্রিয় শপ') }}</div><div class="text-xl font-extrabold text-brand-600 dark:text-brand-300">{{ $stats['active_shops'] }}</div></a>
+            <a href="{{ route('admin.payments.index') }}" class="m-card p-3!"><div class="text-[11px] text-slate-500">{{ __('মোট বকেয়া') }}</div><div class="text-lg font-extrabold text-amber-600 dark:text-amber-300">{{ $tk($stats['total_outstanding']) }}</div></a>
+            <a href="{{ route('admin.installments.index', ['tab' => 'overdue']) }}" class="m-card p-3!"><div class="text-[11px] text-slate-500">{{ __('ওভারডিউ কিস্তি') }}</div><div class="text-xl font-extrabold text-rose-600 dark:text-rose-300">{{ $stats['overdue_count'] }}</div></a>
+        </div>
+        @if ($kycWait->isNotEmpty() || $stats['pending_orders'] || $stats['pending_payments'])
+            <div class="font-extrabold text-slate-900 dark:text-white">{{ __('অনুমোদনের অপেক্ষায়') }}</div>
+            @foreach ($kycWait as $k)
+                <a href="{{ route('admin.kyc.show', $k) }}" class="m-card p-3! flex items-center gap-3"><span class="icon-tile tile-blue w-10! h-10!"><x-icon name="id-card" /></span><span class="flex-1 min-w-0"><span class="block font-bold text-sm truncate">{{ __('NID যাচাই') }} · {{ $k->user?->name }}</span><span class="block text-[11px] text-slate-500">{{ $k->user?->accountTypeLabel() }} · {{ $k->created_at->diffForHumans() }}</span></span><span class="btn-gold px-3! py-1.5! text-xs!">{{ __('দেখুন') }}</span></a>
+            @endforeach
+            @if ($stats['pending_orders'])
+                <a href="{{ route('admin.orders.index', ['status' => 'pending']) }}" class="m-card p-3! flex items-center gap-3"><span class="icon-tile tile-amber w-10! h-10!"><x-icon name="clipboard-list" /></span><span class="flex-1 font-bold text-sm">{{ __(':count টি অর্ডার কনফার্ম করা বাকি', ['count' => $stats['pending_orders']]) }}</span><x-icon name="chevron-right" class="w-4 h-4 text-slate-400" /></a>
+            @endif
+            @if ($stats['pending_payments'] && $isAdmin)
+                <a href="{{ route('admin.payment-requests.index') }}" class="m-card p-3! flex items-center gap-3"><span class="icon-tile tile-violet w-10! h-10!"><x-icon name="wallet" /></span><span class="flex-1 font-bold text-sm">{{ __(':count টি পেমেন্ট যাচাই বাকি', ['count' => $stats['pending_payments']]) }}</span><x-icon name="chevron-right" class="w-4 h-4 text-slate-400" /></a>
+            @endif
+        @endif
+    </div>
+
     @include('partials.top-slider', ['role' => $isAdmin ? 'admin' : 'shop_manager', 'feature' => $isAdmin ? null : 'mg.w_banners', 'welcome' => $welcome])
 @endfeature
 @include('partials.notices', ['feature' => 'mg.w_notices'])

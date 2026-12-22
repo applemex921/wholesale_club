@@ -11,7 +11,7 @@
     $order->loadMissing('payments');
     $payStatus = ['paid' => 'পরিশোধিত', 'unpaid' => 'অপরিশোধিত', 'credit' => 'ক্রেডিট (কিস্তিতে পরিশোধ)', 'refunded' => 'ফেরত দেওয়া হয়েছে'][$order->payment_status] ?? $order->payment_status;
     if ($isCredit && $plan->status === 'completed') { $payStatus = 'সম্পূর্ণ পরিশোধিত (সব কিস্তি)'; }
-    $payMethod = ['wallet' => 'মেইন ব্যালেন্স (ওয়ালেট)', 'credit' => 'ক্রেডিট (দৈনিক কিস্তি)', 'manual' => 'ম্যানুয়াল পেমেন্ট (TrxID)'][$order->payment_type] ?? 'অনলাইন পেমেন্ট';
+    $payMethod = ['wallet' => 'মেইন ব্যালেন্স (ওয়ালেট)', 'reward' => 'রিওয়ার্ড ব্যালেন্স', 'credit' => 'ক্রেডিট (দৈনিক কিস্তি)', 'manual' => 'ম্যানুয়াল পেমেন্ট (TrxID)'][$order->payment_type] ?? 'অনলাইন পেমেন্ট';
     $gwPay = $order->payments->firstWhere('status', 'success');
     if ($order->payment_type === 'gateway' && $gwPay) { $payMethod .= ' · ' . \App\Support\GatewayCatalog::label($gwPay->gateway, $gwPay->card_gateway_id); }
     $delStatus = ['delivered' => 'ডেলিভারি হয়েছে', 'shipped' => 'পথে আছে (পাঠানো হয়েছে)', 'cancelled' => 'বাতিল'][$order->status] ?? 'ডেলিভারি বাকি';

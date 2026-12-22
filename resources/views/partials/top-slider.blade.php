@@ -29,6 +29,10 @@
         : collect();
     $count = ($showWelcome ? 1 : 0) + $banners->count();
     $interval = (int) Setting::get('banner_interval', 5);
+    // "অ্যাপ নিন" বাটন শুধু তখনই, যখন হেডারের Get App বাটন আছে (কিছু সেট করা আছে, আর অ্যাপের ভেতরে না)
+    $ga = \App\Support\Brand::app();
+    $hasApp = $ga['enabled'] && ($ga['apk'] || $ga['playstore'] || $ga['kit'])
+        && Features::on(in_array($role, ['shopkeeper'], true) ? 'sk.get_app' : 'mg.get_app');
     $k = 0;
     $pos = [['-left-2 top-2', '0s'], ['-left-6 bottom-2', '1.2s'], ['-right-4 -top-1', '.6s'], ['-right-6 bottom-4', '1.8s']];
 @endphp
@@ -69,18 +73,30 @@
         @endif
 
         @foreach ($banners as $b)
-            <div class="[grid-area:1/1] relative banner-theme-{{ $b->theme ?: 'violet' }} p-6 sm:p-8 flex items-center" x-show="i === {{ $k }}" x-cloak x-transition.opacity.duration.500ms>
+            <div class="[grid-area:1/1] relative banner-theme-{{ $b->theme ?: 'violet' }} p-6 pb-12 sm:p-8 flex items-center" x-show="i === {{ $k }}" x-cloak x-transition.opacity.duration.500ms>
                 @if ($b->imageUrl())
                     <img src="{{ $b->imageUrl() }}" alt="" class="absolute inset-0 w-full h-full object-cover" loading="lazy" decoding="async">
                     <div class="absolute inset-0 bg-linear-to-r from-black/65 via-black/30 to-transparent"></div>
                 @else
                     <div class="dots-bg"></div>
                 @endif
-                <div class="relative z-10 max-w-xl">
-                    <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">{{ $b->title }}</h2>
-                    @if ($b->subtitle)<p class="mt-2 text-sm sm:text-base text-white/85">{{ $b->subtitle }}</p>@endif
-                    @if ($b->link_url)
-                        <a href="{{ $b->link_url }}" class="btn-light mt-5 py-2! text-sm!">{{ $b->button_text ?: __('এখনই দেখুন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>
+                <div class="relative z-10 w-full flex items-center justify-between gap-6">
+                    <div class="max-w-xl min-w-0">
+                        <h2 class="text-2xl sm:text-3xl font-extrabold leading-tight">{{ $b->title }}</h2>
+                        @if ($b->subtitle)<p class="mt-2 text-sm sm:text-base text-white/85">{{ $b->subtitle }}</p>@endif
+                        @if ($b->link_url || ($hasApp && $b->show_app_button))
+                            <div class="mt-5 flex flex-wrap gap-2.5">
+                                @if ($b->link_url)<a href="{{ $b->link_url }}" class="btn-light py-2! text-sm!">{{ $b->button_text ?: __('এখনই দেখুন') }} <x-icon name="arrow-right" class="w-4 h-4" /></a>@endif
+                                {{-- v5.2: "অ্যাপ নিন" → হেডারের Get App পপআপ (অ্যাপের ভেতরে দেখায় না) --}}
+                                @if ($hasApp && $b->show_app_button)<button type="button" class="btn-glass get-app-wrap py-2! text-sm!" @click="$dispatch('open-get-app')"><x-icon name="download" class="w-4 h-4" /> {{ __('অ্যাপ নিন') }}</button>@endif
+                            </div>
+                        @endif
+                    </div>
+                    @if ($side = $b->sideLogoUrl())
+                        <div class="relative hidden sm:grid place-items-center shrink-0 pr-2">
+                            <div class="absolute w-44 h-44 rounded-full bg-white/10 blur-2xl"></div>
+                            <img src="{{ $side }}" alt="" class="relative w-32 h-32 lg:w-40 lg:h-40 object-contain drop-shadow-2xl" loading="lazy">
+                        </div>
                     @endif
                 </div>
             </div>

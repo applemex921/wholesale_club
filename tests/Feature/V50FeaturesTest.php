@@ -75,7 +75,7 @@ class V50FeaturesTest extends TestCase
             'upazila_id' => 1, 'shop_id' => $this->shop->id, 'verification_status' => 'approved', 'verified_at' => now()]);
         if ($credit) {
             app(CreditService::class)->setLimit($user, 20000);
-            ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now()]);
+            ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now(), 'nid_verified_at' => now()]);
         }
 
         return $user->fresh();

@@ -68,7 +68,7 @@ class V40FeaturesTest extends TestCase
             'upazila_id' => 1, 'shop_id' => $this->shop->id, 'verification_status' => 'approved', 'verified_at' => now()]);
         if ($fieldVerified) {
             app(CreditService::class)->setLimit($user, 10000);
-            ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now()]);
+            ShopkeeperProfile::where('user_id', $user->id)->update(['credit_verified_at' => now(), 'nid_verified_at' => now()]);
         }
 
         return $user->fresh();
@@ -97,6 +97,8 @@ class V40FeaturesTest extends TestCase
         $fo = $this->staff(User::ROLE_FIELD_OFFICER, '01622222222', $fm);
         $admin = $this->staff(User::ROLE_ADMIN, '01711111111');
 
+        // v6.0: NID যাচাই আগে (এই টেস্ট ফিল্ড যাচাইয়ের ধাপ দেখে)
+        ShopkeeperProfile::where('user_id', $sk->id)->update(['nid_verified_at' => now()]);
         // ক্রেডিট লিমিট থাকলেও যাচাই ছাড়া ক্রেডিটে কেনা যাবে না
         app(CreditService::class)->setLimit($sk, 5000);
         $e = app(CreditService::class)->eligibility($sk->fresh());

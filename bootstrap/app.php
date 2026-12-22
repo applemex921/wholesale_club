@@ -21,7 +21,7 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // প্রতিটা পেজে ভাষা (bn/en/hi) সেট করা — app/Http/Middleware/SetLocale.php
-        $middleware->web(append: [\App\Http\Middleware\SetLocale::class, \App\Http\Middleware\SessionTimeout::class, \App\Http\Middleware\DetectAppShell::class]);
+        $middleware->web(append: [\App\Http\Middleware\SetLocale::class, \App\Http\Middleware\SessionTimeout::class, \App\Http\Middleware\DetectAppShell::class, \App\Http\Middleware\SetBuyerType::class]);
         // 'locale' কুকি এনক্রিপ্ট ছাড়া (লগইনের আগে ভাষা মনে রাখতে)
         $middleware->encryptCookies(except: ['locale']);
 
@@ -36,6 +36,8 @@ return Application::configure(basePath: dirname(__DIR__))
             'payment/nagad/*',
             'payment/aamarpay/*',
             'payment/shurjopay/*',
+            'payment/paystation/*',
+            'payment/paystation-ipn',
             'payment/card/*',
             'payment/stripe/*',
             'payment/stripe-webhook',

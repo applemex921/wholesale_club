@@ -67,7 +67,7 @@
     <tr><th>অর্ডার নং</th><th>ডেলিভারি</th><th>দোকানদার</th><th>পেমেন্ট</th><th class="r">পণ্যমূল্য (ছাড় বাদে)</th></tr>
     @forelse ($orders as $o)
         <tr><td>{{ $o->order_no }}</td><td>{{ $o->delivered_at?->format('d/m/Y') }}</td><td>{{ $o->shopkeeper?->profile?->business_name ?? $o->shopkeeper?->name }} <span class="muted">{{ $o->shopkeeper?->phone }}</span></td>
-            <td>{{ ['wallet' => 'মেইন ব্যালেন্স', 'credit' => 'ক্রেডিট', 'gateway' => 'অনলাইন', 'manual' => 'ম্যানুয়াল'][$o->payment_type] ?? $o->payment_type }}</td>
+            <td>{{ ['wallet' => 'মেইন ব্যালেন্স', 'reward' => 'রিওয়ার্ড', 'credit' => 'ক্রেডিট', 'gateway' => 'অনলাইন', 'manual' => 'ম্যানুয়াল'][$o->payment_type] ?? $o->payment_type }}</td>
             <td class="r">{{ $tk((float) $o->subtotal - (float) $o->discount) }}</td></tr>
     @empty <tr><td colspan="5" class="muted">এই সময়ে কোনো ডেলিভারড অর্ডার নেই</td></tr> @endforelse
     @if ($orders->count())<tr><td colspan="4" class="r"><b>মোট</b></td><td class="r"><b>{{ $tk($sales) }}</b></td></tr>@endif

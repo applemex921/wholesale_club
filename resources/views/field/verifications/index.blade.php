@@ -26,7 +26,7 @@
         @forelse ($list as $fv)
             @php $p = $fv->shopkeeper->profile; @endphp
             <tr>
-                <td class="font-mono text-xs">{{ $fv->ref_no }}<div class="text-[10px] text-slate-500">{{ $fv->source === 'shopkeeper' ? __('দোকানদারের আবেদন') : ($fv->source === 'field_manager' ? __('ফিল্ড ম্যানেজার') : __('অ্যাডমিন')) }}</div></td>
+                <td class="font-mono text-xs">{{ $fv->ref_no }}<div class="text-[10px] text-slate-500">{{ $fv->source === 'kyc' ? __('NID জমা (ক্রেডিট ব্যালেন্স)') : ($fv->source === 'shopkeeper' ? __('দোকানদারের আবেদন') : ($fv->source === 'field_manager' ? __('ফিল্ড ম্যানেজার') : __('অ্যাডমিন'))) }}</div></td>
                 <td><div class="font-semibold">{{ $p?->business_name }}</div><div class="text-xs text-slate-500">{{ $fv->shopkeeper->name }} · {{ $fv->shopkeeper->phone }}</div></td>
                 <td class="text-xs">{{ $p?->upazila?->label }}</td>
                 <td class="text-xs">

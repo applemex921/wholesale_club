@@ -39,7 +39,7 @@ class CheckoutController extends Controller
     public function buyNow(Request $request)
     {
         $data = $request->validate(['product_id' => ['required', 'integer'], 'qty' => ['nullable', 'integer', 'min:1', 'max:100000']]);
-        $product = Product::where('status', 'active')->findOrFail($data['product_id']);
+        $product = Product::where('status', 'active')->forBuyer()->findOrFail($data['product_id']);
         $stock = ShopStock::where('shop_id', $request->user()->profile?->shop_id)->where('product_id', $product->id)->first();
         if (! $stock || $stock->available() <= 0) {
             throw new BusinessException(__('এই প্রোডাক্ট এখন স্টকে নেই।'));
@@ -91,7 +91,7 @@ class CheckoutController extends Controller
             'daysCredit' => Charges::deliveryDays('credit', $products),
             'dateCash' => Charges::expectedDate('wallet', $products)->translatedFormat('d M Y'),
             'dateCredit' => Charges::expectedDate('credit', $products)->translatedFormat('d M Y'),
-            'cashback' => collect(['wallet', 'gateway', 'manual', 'credit'])
+            'cashback' => collect(['wallet', 'gateway', 'manual', 'credit', 'reward'])
                 ->mapWithKeys(fn ($t) => [$t => (float) $cashback->best($user->id, $t, $cbLines, $subtotal, '0.00')[1]])->all(),
         ];
         $eligibility = $approved ? $credit->eligibility($user) : ['ok' => false, 'reason' => __('অনুমোদনের পর চালু হবে'), 'code' => 'account'];
@@ -176,7 +176,7 @@ class CheckoutController extends Controller
         $extra = [
             'address' => [
                 'name' => $data['customer_name'],
-                'business_name' => $data['business_name'],
+                'business_name' => $data['business_name'] ?? null ?: ($user->profile?->business_name ?: $user->name),
                 'address' => $data['address'],
                 'upazila' => $user->profile?->upazila?->name_bn,
                 'phone' => $data['contact_phone'],
@@ -236,7 +236,8 @@ class CheckoutController extends Controller
         $msg = match ($type) {
             'credit' => __('ক্রেডিট অর্ডার হয়েছে। ভাউচার তৈরি হয়েছে, নিচ থেকে ডাউনলোড করতে পারবেন।'),
             'manual' => __('অর্ডার হয়েছে। আপনার পেমেন্ট যাচাই হলে অর্ডার কনফার্ম হবে।'),
-            default => __('অর্ডার হয়েছে। ওয়ালেট থেকে টাকা কাটা হয়েছে।'),
+            'reward' => __('অর্ডার হয়েছে। রিওয়ার্ড ব্যালেন্স থেকে টাকা কাটা হয়েছে।'),
+            default => __('অর্ডার হয়েছে। মেইন ব্যালেন্স থেকে টাকা কাটা হয়েছে।'),
         };
 
         return redirect()->route('orders.show', $order)->with('success', $msg);

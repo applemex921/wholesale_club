@@ -10,7 +10,10 @@
 <form method="POST" enctype="multipart/form-data" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}"
       class="grid lg:grid-cols-[1fr_360px] gap-5 items-start"
       x-data="{ price: {{ (float) old('price', $product->price ?? 0) }}, disc: {{ (float) old('discount_percent', $product->discount_percent ?? 0) }}, cost: {{ (float) old('cost_price', $product->cost_price ?? 0) ?: "''" }},
-                get sale() { return Math.round(this.price * (100 - Math.min(this.disc || 0, 100))) / 100 } }">
+                aud: {{ Js::from(old('audience', $product->audience ?: 'all')) }}, cprice: {{ (float) old('customer_price', $product->customer_price ?? 0) ?: "''" }},
+                get base() { return this.aud === 'customer' && this.cprice > 0 ? this.cprice : this.price },
+                get sale() { return Math.round(this.base * (100 - Math.min(this.disc || 0, 100))) / 100 },
+                get csale() { return Math.round((this.cprice > 0 ? this.cprice : this.price) * (100 - Math.min(this.disc || 0, 100))) / 100 } }">
     @csrf @if ($product->exists) @method('PUT') @endif
     <div class="space-y-5">
         <div class="card grid sm:grid-cols-2 gap-4">
@@ -71,13 +74,27 @@
                 <div class="mt-2 flex flex-wrap gap-1.5">@foreach ([0, 5, 10, 15, 20, 25] as $d)<button type="button" class="badge bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700 dark:bg-white/5 dark:text-slate-300" @click="disc = {{ $d }}">{{ $d }}%</button>@endforeach</div>
                 @error('discount_percent')<div class="err">{{ $message }}</div>@enderror</div>
             <div><label class="label">{{ __('আগের দাম (ঐচ্ছিক, কেটে দেখাবে)') }}</label><input type="number" step="0.01" min="0" name="compare_price" value="{{ old('compare_price', $product->compare_price) }}" class="input"></div>
+            {{-- v6.0: কাকে দেখাবে + সাধারণ কাস্টমারের আলাদা দাম --}}
+            <div><label class="label">{{ __('কার জন্য প্রোডাক্ট') }}</label>
+                <div class="grid grid-cols-3 gap-1.5">
+                    @foreach (\App\Models\Product::audienceLabels() as $k => $lbl)
+                        <label class="cursor-pointer"><input type="radio" name="audience" value="{{ $k }}" x-model="aud" class="peer sr-only">
+                            <span class="block text-center rounded-xl border-2 border-slate-200 dark:border-white/10 px-2 py-2 text-xs font-semibold peer-checked:border-brand-500 peer-checked:bg-brand-50 peer-checked:text-brand-700 dark:peer-checked:bg-brand-500/15 dark:peer-checked:text-brand-200">{{ $k === 'all' ? __('সবাই') : $lbl }}</span></label>
+                    @endforeach
+                </div>
+                @error('audience')<div class="err">{{ $message }}</div>@enderror</div>
+            <div x-show="aud !== 'shop'"><label class="label">{{ __('সাধারণ কাস্টমারের দাম (৳)') }}</label>
+                <input type="number" step="0.01" min="0" name="customer_price" x-model.number="cprice" class="input" placeholder="{{ __('ফাঁকা = দোকানদারের দামই') }}">
+                <div class="mt-1 text-xs text-slate-500">{{ __('সাধারণ কাস্টমার এই দামে কিনবে (ছাড় % এর উপরও প্রযোজ্য)। ফাঁকা রাখলে দোকানদারের দাম।') }}</div>
+                @error('customer_price')<div class="err">{{ $message }}</div>@enderror</div>
             <div class="rounded-2xl p-4 bg-linear-to-br from-brand-600 to-violet-600 text-white">
-                <div class="text-xs text-white/75">{{ __('দোকানদার যে দামে কিনবে') }}</div>
+                <div class="text-xs text-white/75" x-text="aud === 'customer' ? {{ Js::from(__('সাধারণ কাস্টমার যে দামে কিনবে')) }} : {{ Js::from(__('দোকানদার যে দামে কিনবে')) }}"></div>
                 <div class="mt-1 flex items-baseline gap-2">
                     <span class="text-2xl font-extrabold">৳<span x-text="sale.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></span>
-                    <s class="text-sm text-white/60" x-show="disc > 0">৳<span x-text="price.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></s>
+                    <s class="text-sm text-white/60" x-show="disc > 0">৳<span x-text="base.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></s>
                     <span class="badge bg-white text-rose-600" x-show="disc > 0" x-text="'-' + disc + '%'"></span>
                 </div>
+                <div class="mt-2 text-xs text-white/85" x-show="aud === 'all' && cprice > 0">{{ __('সাধারণ কাস্টমার') }}: <b>৳<span x-text="csale.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></b></div>
             </div>
         </div>
         {{-- কেনা দাম ও প্রথম স্টক (v4.1): নতুন প্রোডাক্টে স্টক দিলে সাথে সাথে স্টক ইন + ক্রয় হিসাবে ওঠে --}}

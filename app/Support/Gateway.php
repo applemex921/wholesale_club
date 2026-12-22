@@ -130,6 +130,27 @@ class Gateway
         return $c['enabled'] && $c['username'] && $c['password'];
     }
 
+    /** PayStation: Merchant ID + Password (স্যান্ডবক্সে PayStation এর দেওয়া টেস্ট তথ্য) */
+    public static function paystation(): array
+    {
+        $sandbox = Setting::enabled('paystation_sandbox');
+
+        return [
+            'enabled' => Setting::enabled('paystation_enabled'),
+            'sandbox' => $sandbox,
+            'base_url' => $sandbox ? 'https://sandbox.paystation.com.bd' : 'https://api.paystation.com.bd',
+            'merchant_id' => trim((string) Setting::get('paystation_merchant_id')),
+            'password' => (string) Setting::get('paystation_password'),
+        ];
+    }
+
+    public static function paystationReady(): bool
+    {
+        $c = self::paystation();
+
+        return $c['enabled'] && $c['merchant_id'] && $c['password'];
+    }
+
     /** ব্যাংক কার্ড গেটওয়ে (MPGS) — সুপার অ্যাডমিন → সেটআপ → কার্ড/ব্যাংক এ যত খুশি যোগ করা যায় */
     public static function cards()
     {
@@ -212,6 +233,6 @@ class Gateway
     public static function onlineReady(): bool
     {
         return self::sslcReady() || self::bkashReady() || self::nagadReady() || self::aamarpayReady()
-            || self::shurjopayReady() || self::stripeReady() || self::cards()->isNotEmpty();
+            || self::shurjopayReady() || self::paystationReady() || self::stripeReady() || self::cards()->isNotEmpty();
     }
 }

@@ -23,7 +23,7 @@ class PwaKit
 {
     public const SETTING = 'pwa_kit';
 
-    private const MAX_ENTRIES = 400;
+    private const MAX_ENTRIES = 100000; // v6.0: পুরো প্রজেক্টসহ বড় কিটও চলে (শুধু দরকারি ফাইলগুলোই পড়া হয়)
 
     private const MAX_ICON_BYTES = 3 * 1024 * 1024;
 
@@ -88,7 +88,7 @@ class PwaKit
         $found = false;
         for ($i = 0; $i < min($zip->numFiles, self::MAX_ENTRIES); $i++) {
             $base = strtolower(basename(str_replace('\\', '/', (string) $zip->getNameIndex($i))));
-            if (in_array($base, ['manifest.webmanifest', 'manifest.json', 'site.webmanifest', 'assetlinks.json', 'sw.js'], true)) {
+            if (in_array($base, ['manifest.webmanifest', 'manifest.json', 'site.webmanifest', 'assetlinks.json', 'sw.js'], true) || (str_ends_with($base, '.zip') && str_contains($base, 'kit'))) {
                 $found = true;
                 break;
             }
@@ -103,7 +103,7 @@ class PwaKit
      *
      * @return array বসানো কিট
      */
-    public static function import(string $zipPath, string $originalName = 'pwa-kit.zip'): array
+    public static function import(string $zipPath, string $originalName = 'pwa-kit.zip', int $depth = 0): array
     {
         if (! class_exists(ZipArchive::class)) {
             throw new BusinessException(__('সার্ভারে PHP zip চালু নেই। XAMPP এর php.ini তে ;extension=zip লাইনের সামনের ; মুছে Apache রিস্টার্ট করুন।'));
@@ -116,28 +116,66 @@ class PwaKit
             $zip->close();
             throw new BusinessException(__('zip এর ভেতরে অনেক বেশি ফাইল। শুধু ওয়েব অ্যাপ কিট দিন।'));
         }
+        @set_time_limit(300);
+
+        // v6.0: zip এর ভেতরে আরেকটা zip (যেমন AI Studio থেকে ডাউনলোড করা কিট আবার zip করা) থাকলে সেটাই কিট
+        $hasManifest = false;
+        $innerZip = null;
+        for ($i = 0; $i < $zip->numFiles; $i++) {
+            $n = str_replace('\\', '/', (string) $zip->getNameIndex($i));
+            if (self::skipPath($n)) {
+                continue;
+            }
+            $b = strtolower(basename($n));
+            if (in_array($b, ['manifest.webmanifest', 'manifest.json', 'site.webmanifest'], true)) {
+                $hasManifest = true;
+            }
+            if (str_ends_with($b, '.zip') && $innerZip === null) {
+                $innerZip = $i;
+            }
+        }
+        if (! $hasManifest && $innerZip !== null && $depth < 2) {
+            $tmp = tempnam(sys_get_temp_dir(), 'kit');
+            $in = $zip->getStream($zip->getNameIndex($innerZip));
+            $out = fopen($tmp, 'wb');
+            stream_copy_to_stream($in, $out);
+            fclose($in);
+            fclose($out);
+            $zip->close();
+            try {
+                return self::import($tmp, $originalName, $depth + 1);
+            } finally {
+                @unlink($tmp);
+            }
+        }
 
         $dir = 'app-kit/' . now()->format('YmdHis') . '-' . Str::lower(Str::random(6));
         $manifest = null;
+        $manifestDepth = PHP_INT_MAX;
         $assetlinks = null;
-        $icons = []; // basename(lower) => [path, w, h, type]
         $disk = Storage::disk('public');
 
+        // ১ম ধাপ: manifest (সবচেয়ে উপরের ফোল্ডারেরটা) আর assetlinks
+        $candidates = []; // [index, name, score]
         for ($i = 0; $i < $zip->numFiles; $i++) {
             $stat = $zip->statIndex($i);
             $name = str_replace('\\', '/', (string) ($stat['name'] ?? ''));
-            // ফোল্ডার, লুকানো ম্যাক ফাইল, ../ বা / দিয়ে শুরু হওয়া পথ — বাদ
-            if ($name === '' || str_ends_with($name, '/') || str_contains($name, '../') || str_starts_with($name, '/') || str_contains($name, ':') || str_contains($name, '__MACOSX')) {
+            // ফোল্ডার, লুকানো ম্যাক ফাইল, ../ বা / দিয়ে শুরু হওয়া পথ, node_modules/vendor — বাদ
+            if ($name === '' || str_ends_with($name, '/') || str_contains($name, '../') || str_starts_with($name, '/') || str_contains($name, ':') || self::skipPath($name)) {
                 continue;
             }
             $base = basename($name);
             $lower = strtolower($base);
             $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
             $size = (int) ($stat['size'] ?? 0);
+            $depthHere = substr_count($name, '/');
 
-            if (in_array($lower, ['manifest.webmanifest', 'manifest.json', 'site.webmanifest'], true) && $size < 200000 && $manifest === null) {
+            if (in_array($lower, ['manifest.webmanifest', 'manifest.json', 'site.webmanifest'], true) && $size < 200000 && $depthHere < $manifestDepth) {
                 $json = json_decode((string) $zip->getFromIndex($i), true);
-                $manifest = is_array($json) ? $json : null;
+                if (is_array($json) && (isset($json['icons']) || isset($json['name']) || isset($json['short_name']))) {
+                    $manifest = $json;
+                    $manifestDepth = $depthHere;
+                }
 
                 continue;
             }
@@ -149,18 +187,37 @@ class PwaKit
 
                 continue;
             }
-            if (in_array($ext, self::ICON_EXT, true) && $size > 0 && $size <= self::MAX_ICON_BYTES && count($icons) < 30) {
-                $bytes = (string) $zip->getFromIndex($i);
-                $info = @getimagesizefromstring($bytes);
-                if (! $info || empty($info[0]) || ! in_array($info[2] ?? 0, [IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_JPEG], true)) {
-                    continue; // আসল ছবি না হলে বাদ
-                }
-                $safe = Str::slug(pathinfo($base, PATHINFO_FILENAME)) ?: 'icon';
-                $path = $dir . '/' . $safe . '-' . $i . '.' . ($ext === 'jpeg' ? 'jpg' : $ext);
-                $disk->put($path, $bytes);
-                $icons[$lower] = ['path' => $path, 'w' => (int) $info[0], 'h' => (int) $info[1], 'type' => $info['mime'] ?? 'image/png', 'name' => $lower];
+            if (in_array($ext, self::ICON_EXT, true) && $size > 0 && $size <= self::MAX_ICON_BYTES) {
+                // আইকনের মতো নাম/ফোল্ডার হলে আগে নেওয়া হয় (পুরো প্রজেক্টের zip এ অনেক প্রোডাক্টের ছবিও থাকতে পারে)
+                $score = preg_match('/icon|pwa|apple|android|maskable|favicon|logo|launcher|splash/i', $name) ? 2 : 0;
+                $candidates[] = [$i, $lower, $score];
             }
             // বাকি সব (sw.js, html, js, php, apk, aab ...) ইচ্ছা করেই নেওয়া হয় না
+        }
+        // manifest এ যে আইকনগুলোর নাম আছে সেগুলো সবার আগে
+        $wanted = collect((array) ($manifest['icons'] ?? []))->map(fn ($m) => strtolower(basename((string) parse_url((string) ($m['src'] ?? ''), PHP_URL_PATH))))->filter()->all();
+        usort($candidates, fn ($a, $b) => ((in_array($b[1], $wanted, true) ? 4 : 0) + $b[2]) <=> ((in_array($a[1], $wanted, true) ? 4 : 0) + $a[2]));
+
+        // ২য় ধাপ: আইকন (সর্বোচ্চ ৩০টা)
+        $icons = []; // basename(lower) => [path, w, h, type]
+        foreach ($candidates as [$i, $lower]) {
+            if (count($icons) >= 30) {
+                break;
+            }
+            if (isset($icons[$lower])) {
+                continue;
+            }
+            $bytes = (string) $zip->getFromIndex($i);
+            $info = @getimagesizefromstring($bytes);
+            if (! $info || empty($info[0]) || ! in_array($info[2] ?? 0, [IMAGETYPE_PNG, IMAGETYPE_WEBP, IMAGETYPE_JPEG], true)) {
+                continue; // আসল ছবি না হলে বাদ
+            }
+            $base = basename(str_replace('\\', '/', (string) $zip->getNameIndex($i)));
+            $ext = strtolower(pathinfo($base, PATHINFO_EXTENSION));
+            $safe = Str::slug(pathinfo($base, PATHINFO_FILENAME)) ?: 'icon';
+            $path = $dir . '/' . $safe . '-' . $i . '.' . ($ext === 'jpeg' ? 'jpg' : $ext);
+            $disk->put($path, $bytes);
+            $icons[$lower] = ['path' => $path, 'w' => (int) $info[0], 'h' => (int) $info[1], 'type' => $info['mime'] ?? 'image/png', 'name' => $lower];
         }
         $zip->close();
 
@@ -195,6 +252,12 @@ class PwaKit
         Setting::set('pwa_enabled', '1');
 
         return $kit;
+    }
+
+    /** node_modules / vendor / ম্যাকের লুকানো ফাইল — এগুলোর ভেতরে কিট খোঁজা হয় না */
+    private static function skipPath(string $name): bool
+    {
+        return str_contains($name, '__MACOSX') || (bool) preg_match('#(^|/)(node_modules|vendor|\.git|storage/framework)/#', $name) || str_starts_with(basename($name), '._');
     }
 
     /** কিট মুছে ফেলা (ফাইল + সেটিং) */

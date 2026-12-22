@@ -24,9 +24,52 @@
         </div>
     </div>
 
-    <div class="card xl:col-span-2 space-y-4">
+    <div class="xl:col-span-2 space-y-5">
+    {{-- v6.0: NID যাচাই — ক্রেডিট/কিস্তির প্রথম ধাপ (দোকানদার ও সাধারণ কাস্টমার) --}}
+    @if ($kycRequired || $kyc)
+    <div class="card space-y-4" id="nid">
+        <div class="flex items-center gap-3"><span class="icon-tile tile-blue"><x-icon name="id-card" /></span>
+            <div><div class="card-title">{{ __('ক্রেডিট ব্যালেন্স যাচাই (NID)') }}</div><div class="card-sub">{{ $needsField ? __('NID জমা দিন — আমাদের ফিল্ড অফিসার এসে আসল কার্ড দেখে যাচাই করলেই ক্রেডিট ব্যালেন্স চালু') : __('ক্রেডিট/কিস্তিতে কিনতে NID জমা দিন — অ্যাডমিন অনুমোদন দিলেই চালু') }}</div></div></div>
+        @if ($user->profile?->nid_verified_at)
+            <div class="flex items-center justify-between text-sm"><span>{{ __('অবস্থা') }}</span><span class="pill-ok">{{ __('যাচাইকৃত') }} · {{ $user->profile->nid_verified_at->format('d/m/Y') }}</span></div>
+        @elseif ($kyc?->isPending())
+            <div class="alert alert-info text-sm"><x-icon name="clock" class="w-4 h-4 mt-px" /><div>{{ $needsField ? __('আপনার NID জমা হয়েছে (:date)। আমাদের ফিল্ড অফিসার শীঘ্রই এসে আসল NID দেখে যাচাই করবেন। যাচাই হলে SMS পাবেন এবং ক্রেডিট ব্যালেন্স চালু হবে।', ['date' => $kyc->created_at->format('d/m/Y')]) : __('আপনার NID জমা হয়েছে (:date)। অ্যাডমিন যাচাই করছেন, অনুমোদন হলে SMS পাবেন।', ['date' => $kyc->created_at->format('d/m/Y')]) }}</div></div>
+        @else
+            @if ($kyc?->status === 'rejected')
+                <div class="alert alert-error text-sm"><x-icon name="circle-x" class="w-4 h-4 mt-px" /><div>{{ __('আগের NID যাচাই হয়নি') }}@if ($kyc->note): {{ $kyc->note }}@endif. {{ __('সঠিক ছবি দিয়ে আবার জমা দিন।') }}</div></div>
+            @endif
+            <form method="POST" action="{{ route('credit.nid') }}" enctype="multipart/form-data" class="space-y-3" x-data="{ f: null, b: null, s: null, show(e, k) { const file = e.target.files[0]; this[k] = file ? URL.createObjectURL(file) : null } }">
+                @csrf
+                <div><label class="label">{{ __('NID নম্বর *') }}</label><input name="nid_no" value="{{ old('nid_no') }}" class="input" inputmode="numeric" maxlength="20" placeholder="{{ __('১০, ১৩ বা ১৭ সংখ্যা') }}" required>
+                    @error('nid_no')<div class="err">{{ $message }}</div>@enderror</div>
+                <div class="grid grid-cols-3 gap-2">
+                    @foreach (['nid_front' => ['f', __('NID সামনে *')], 'nid_back' => ['b', __('NID পেছনে')], 'selfie' => ['s', __('সেলফি')]] as $field => [$k, $lbl])
+                        <label class="cursor-pointer block">
+                            <span class="block text-[11px] font-semibold text-slate-500 mb-1">{{ $lbl }}</span>
+                            <span class="relative grid place-items-center h-24 rounded-xl border-2 border-dashed border-slate-200 dark:border-white/10 overflow-hidden hover:border-brand-400">
+                                <img x-show="{{ $k }}" :src="{{ $k }}" class="absolute inset-0 w-full h-full object-cover" alt="">
+                                <span x-show="!{{ $k }}" class="text-slate-400"><x-icon name="camera" class="w-6 h-6" /></span>
+                            </span>
+                            <input type="file" name="{{ $field }}" accept="image/*" @if ($field === 'selfie') capture="user" @endif class="sr-only" @change="show($event, '{{ $k }}')" @if ($field === 'nid_front') required @endif>
+                        </label>
+                    @endforeach
+                </div>
+                @error('nid_front')<div class="err">{{ $message }}</div>@enderror @error('nid_back')<div class="err">{{ $message }}</div>@enderror @error('selfie')<div class="err">{{ $message }}</div>@enderror
+                @if (count($limitOptions))
+                    <div><label class="label">{{ __('কত টাকার ক্রেডিট চান? (ঐচ্ছিক)') }}</label>
+                        <select name="requested_limit" class="input"><option value="">{{ __('অ্যাডমিন ঠিক করবেন') }}</option>@foreach ($limitOptions as $opt)<option value="{{ $opt }}" @selected(old('requested_limit') == $opt)>৳{{ number_format($opt) }}</option>@endforeach</select></div>
+                @endif
+                <button class="btn-primary w-full"><x-icon name="send" class="w-4 h-4" /> {{ __('NID জমা দিন') }}</button>
+                <p class="text-[11px] text-slate-500">{{ $needsField ? __('আপনার NID ছবি গোপনে সংরক্ষিত থাকে; শুধু অ্যাডমিন আর আপনার এলাকার ফিল্ড অফিসার যাচাইয়ের জন্য দেখতে পারেন। পরিদর্শনের সময় আসল NID কার্ড হাতের কাছে রাখুন।') : __('আপনার NID ছবি গোপনে সংরক্ষিত থাকে, শুধু অ্যাডমিন দেখতে পারেন।') }}</p>
+            </form>
+        @endif
+    </div>
+    @endif
+
+    @if ($needsField)
+    <div class="card space-y-4">
         <div class="flex items-center gap-3"><x-i3d name="man_technologist" class="w-11 h-11" />
-            <div><div class="card-title">{{ __('ফিল্ড অফিসারের যাচাই') }}</div><div class="card-sub">{{ __('দোকান পরিদর্শন ও ব্যবসা যাচাইয়ের পর অ্যাডমিন লিমিট অনুমোদন করেন') }}</div></div></div>
+            <div><div class="card-title">{{ __('ফিল্ড অফিসারের যাচাই') }}</div><div class="card-sub">{{ $user->isCustomer() ? __('ফিল্ড অফিসার আপনার ঠিকানায় এসে NID যাচাই করার পর অ্যাডমিন লিমিট অনুমোদন করেন') : __('দোকান পরিদর্শন, NID ও ব্যবসা যাচাইয়ের পর অ্যাডমিন লিমিট অনুমোদন করেন') }}</div></div></div>
 
         <div class="flex items-center justify-between text-sm">
             <span>{{ __('যাচাইয়ের অবস্থা') }}</span>
@@ -50,6 +93,8 @@
 
         @if ($openRequest)
             <p class="text-sm text-slate-500">{{ __('আপনার একটি আবেদন প্রক্রিয়াধীন আছে। শেষ হলে SMS পাবেন।') }}</p>
+        @elseif ($kycRequired)
+            <p class="text-sm text-slate-500">{{ __('উপরে NID জমা দিন — সেটাই আপনার ক্রেডিটের আবেদন। ফিল্ড অফিসার নিজে থেকেই পরিদর্শনে আসবেন।') }}</p>
         @elseif ($user->profile?->isApproved() && count($limitOptions))
             <form method="POST" action="{{ route('credit.apply') }}" class="space-y-3 border-t border-slate-100 dark:border-white/5 pt-3">
                 @csrf
@@ -66,6 +111,10 @@
                 <button class="btn-primary w-full"><x-icon name="send" class="w-4 h-4" /> {{ __('আবেদন পাঠান') }}</button>
             </form>
         @endif
+    </div>
+    @elseif (! $kycRequired && $user->isCustomer() && ! $needsField)
+    <div class="card text-sm text-slate-600 dark:text-slate-300"><x-icon name="info" class="w-4 h-4 inline" /> {{ __('লিমিট বাড়াতে চাইলে সাপোর্টে মেসেজ দিন।') }}</div>
+    @endif
     </div>
 </div>
 

@@ -53,7 +53,7 @@ class InstallmentService
     /** @return array<int, array{days:int, percent:float, reward:float}> */
     public static function tenors(): array
     {
-        $rows = json_decode((string) Setting::get('loan_tenors', '[]'), true) ?: [];
+        $rows = json_decode((string) \App\Support\Buyer::setting('loan_tenors', '[]'), true) ?: []; // v6.0: সাধারণ কাস্টমারের আলাদা মেয়াদ/চার্জ
         $out = [];
         foreach ($rows as $r) {
             $d = (int) ($r['days'] ?? 0);
@@ -218,11 +218,18 @@ class InstallmentService
             return;
         }
         $mode = Setting::get('installment_start', 'after_delivery');
+        $start = null;
         if ($mode === 'on_confirm' && $order->status === 'confirmed') {
-            $this->reschedule($plan, $order->confirmed_at->copy()->startOfDay());
+            $this->reschedule($plan, $start = $order->confirmed_at->copy()->startOfDay());
         }
         if ($mode === 'after_delivery' && $order->status === 'delivered') {
-            $this->reschedule($plan, $order->delivered_at->copy()->startOfDay()->addDay());
+            $this->reschedule($plan, $start = $order->delivered_at->copy()->startOfDay()->addDay());
+        }
+        // v6.0: কিস্তি শুরুর SMS (প্রথম কিস্তির তারিখ, দৈনিক ও মোট টাকা)
+        if ($start && ($user = $plan->user)) {
+            $this->sms->send($user->phone, \App\Support\SmsText::get('installment_started', [
+                'date' => $start->format('d/m/Y'), 'daily' => \App\Support\SmsText::tk($plan->daily_amount), 'total' => \App\Support\SmsText::tk($plan->total_payable),
+            ]), 'installment_started', $user->id);
         }
     }
 
@@ -337,8 +344,12 @@ class InstallmentService
 
         foreach ($users as $user) {
             $this->credit->refreshOverdueBlock($user);
-            $overdueCount = $this->overdueInstallments($user)->count();
-            $this->sms->send($user->phone, \App\Support\SmsText::get('overdue', ['count' => $overdueCount]), 'overdue_warning', $user->id);
+            $overdue = $this->overdueInstallments($user);
+            // v6.0: বকেয়া টাকা + পেমেন্ট লিংকসহ
+            $this->sms->send($user->phone, \App\Support\SmsText::get('overdue', [
+                'count' => $overdue->count(), 'amount' => \App\Support\SmsText::tk($overdue->sum(fn ($i) => (float) $i->due())),
+                'link' => \App\Http\Controllers\PayLinkController::make($user),
+            ]), 'overdue_warning', $user->id);
         }
 
         return $count;

@@ -38,6 +38,8 @@ class ProductRequest extends FormRequest
             'unit' => ['required', 'string', 'max:30'],
             'status' => ['required', 'in:active,inactive'],
             'compare_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
+            'audience' => ['nullable', 'in:all,shop,customer'],                 // v6.0
+            'customer_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'], // v6.0: সাধারণ কাস্টমারের দাম
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:90'],
             'min_order_qty' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'qty_step' => ['nullable', 'integer', 'min:1', 'max:100000'],

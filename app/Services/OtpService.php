@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Hash;
  * মোবাইল OTP (PDF 6.1, 6.8)।
  *   send()   → ৬ ডিজিটের কোড বানিয়ে SMS পাঠায়। ডাটাবেসে কোড hash করে রাখে (আসল কোড কোথাও সেভ হয় না)।
  *   verify() → কোড মিলিয়ে দেখে। ৫ মিনিট মেয়াদ, সর্বোচ্চ ৫ বার ভুল, একবার ব্যবহার হলে আর চলবে না।
- * purpose: 'register' (রেজিস্ট্রেশন) বা 'reset' (পাসওয়ার্ড রিসেট)।
+ * purpose: 'register' (রেজিস্ট্রেশন), 'login' (v6.0 OTP লগইন) বা 'reset' (পাসওয়ার্ড রিসেট)।
  */
 class OtpService
 {
