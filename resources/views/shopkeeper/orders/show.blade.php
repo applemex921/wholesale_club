@@ -81,7 +81,7 @@
                 @endforelse
             </ol>
             <div class="border-t pt-2 text-slate-600">
-                {{ $order->address_snapshot['business_name'] ?? '' }}<br>{{ $order->address_snapshot['address'] ?? '' }}, {{ $order->address_snapshot['upazila'] ?? '' }}<br>{{ $order->address_snapshot['phone'] ?? '' }}
+                {{ $order->address_snapshot['business_name'] ?? '' }}<br>{{ $order->deliveryAddress() }}@if ($order->addressNote())<br><span class="text-xs">{{ __('ঠিকানার নোট:') }} {{ $order->addressNote() }}</span>@endif<br>{{ $order->address_snapshot['phone'] ?? '' }}
             </div>
         </div>
         <div class="card space-y-2">

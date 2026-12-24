@@ -53,7 +53,7 @@ class Agreement
         '{company}' => 'কোম্পানির নাম', '{company_address}' => 'কোম্পানির ঠিকানা', '{company_phone}' => 'কোম্পানির ফোন', '{representative}' => 'কোম্পানি প্রতিনিধি',
         '{logo}' => 'লোগো (ছবি)', '{title}' => 'এগ্রিমেন্টের শিরোনাম',
         '{agreement_no}' => 'এগ্রিমেন্ট নং', '{order_no}' => 'অর্ডার নং', '{invoice_no}' => 'ইনভয়েস নং', '{date}' => 'তারিখ',
-        '{name}' => 'ক্রেতার নাম', '{business_name}' => 'দোকানের নাম', '{phone}' => 'মোবাইল', '{address}' => 'ঠিকানা', '{nid}' => 'NID (আংশিক)', '{shop}' => 'শপ',
+        '{name}' => 'ক্রেতার নাম', '{business_name}' => 'দোকানের নাম', '{phone}' => 'মোবাইল', '{address}' => 'ঠিকানা', '{delivery_address}' => 'ডেলিভারি ঠিকানা', '{nid}' => 'NID (আংশিক)', '{shop}' => 'শপ',
         '{total}' => 'পণ্যের মোট', '{down_payment}' => 'অগ্রিম', '{principal}' => 'লোনের আসল', '{principal_words}' => 'আসল (কথায়)', '{charge}' => 'চার্জ',
         '{payable}' => 'মোট পরিশোধযোগ্য', '{daily}' => 'দৈনিক কিস্তি', '{installments}' => 'কিস্তির সংখ্যা', '{tenor}' => 'মেয়াদ', '{start_date}' => 'কিস্তি শুরু', '{end_date}' => 'কিস্তি শেষ',
         '{products_table}' => 'পণ্যের টেবিল', '{schedule_table}' => 'কিস্তির টেবিল', '{selfie}' => 'সেলফি (ছবি)', '{signature}' => 'ক্রেতার সাইন (ছবি)', '{qr}' => 'QR কোড (ছবি)',

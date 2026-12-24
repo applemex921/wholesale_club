@@ -6,6 +6,9 @@
 @section('title', __('দোকানদার: ') . $user->name)
 @section('content')
 @php $p = $user->profile; $isAdmin = auth()->user()->isAdmin(); @endphp
+@if ($user->trashed())
+    <div class="alert alert-error"><x-icon name="trash-2" class="w-5 h-5 mt-px" /><div><b>{{ __('এই অ্যাকাউন্টটি ডিলিট করা হয়েছে') }}</b> ({{ $user->deleted_at->format('d/m/Y') }})। {{ __('শুধু পুরনো হিসাব দেখার জন্য খোলা আছে।') }}</div></div>
+@endif
 <div class="grid lg:grid-cols-3 gap-4">
     {{-- প্রোফাইল --}}
     <div class="card lg:col-span-2 space-y-3">
@@ -170,7 +173,7 @@
                 <form method="POST" action="{{ route('admin.shopkeepers.assign-shop', $user) }}" class="space-y-2">@csrf
                     <label class="label">{{ __('শপ অ্যাসাইন') }}</label>
                     <select name="shop_id" class="input">
-                        @foreach ($shops as $s)<option value="{{ $s->id }}" @selected($p->shop_id === $s->id)>{{ $s->name }} ({{ $s->upazila->label }})</option>@endforeach
+                        @foreach ($shops as $s)<option value="{{ $s->id }}" @selected($p->shop_id === $s->id)>{{ $s->name }} ({{ $s->upazila?->label ?? '—' }})</option>@endforeach
                     </select>
                     <button class="btn w-full">{{ __('সেভ') }}</button>
                 </form>
@@ -230,7 +233,7 @@
 </div>
 
 {{-- v6.1: অ্যাকাউন্ট পুরোপুরি ডিলিট (শুধু সুপার অ্যাডমিন) --}}
-@if (auth()->user()->isSuperAdmin())
+@if (auth()->user()->isSuperAdmin() && ! $user->trashed())
 @php $delSvc = app(\App\Services\AccountDeletionService::class); $delBlock = $delSvc->blockers($user); $delBal = $delSvc->balances($user); @endphp
 <details class="card border border-rose-200 dark:border-rose-500/30" @if ($errors->has('confirm_phone')) open @endif>
     <summary class="cursor-pointer card-title text-rose-700 dark:text-rose-300 flex items-center gap-2"><x-icon name="trash-2" class="w-5 h-5" /> {{ __('অ্যাকাউন্ট ডিলিট করুন') }}</summary>

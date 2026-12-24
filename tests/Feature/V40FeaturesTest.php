@@ -169,8 +169,29 @@ class V40FeaturesTest extends TestCase
         $this->actingAs($this->owner)->get('/admin/settings')->assertOk();
     }
 
+    public function test_credit_limit_is_reusable_until_used_up(): void
+    {
+        // v6.1: ডিফল্টে লিমিট শেষ না হওয়া পর্যন্ত যতবার খুশি ক্রেডিটে কেনা যায়
+        $sk = $this->shopkeeper(fieldVerified: true);
+        $orders = app(OrderService::class);
+        $orders->place($sk, [$this->rice->id => 1], 'credit', $this->creditExtra());
+        $orders->place($sk->fresh(), [$this->oil->id => 1], 'credit', $this->creditExtra());
+        $this->assertSame(2, $sk->orders()->where('payment_type', 'credit')->count());
+        $this->assertTrue(app(CreditService::class)->eligibility($sk->fresh())['ok']);
+
+        // পুরো লিমিট শেষ → বন্ধ, অ্যাডমিন লিমিট বাড়ালে আবার চালু
+        $acc = app(CreditService::class)->account($sk->fresh());
+        $acc->update(['credit_limit' => $acc->credit_used]);
+        $e = app(CreditService::class)->eligibility($sk->fresh());
+        $this->assertSame('used_up', $e['code']);
+        $this->assertStringContainsString(__('আপনার :limit টাকার ক্রেডিট পুরোটা ব্যবহার হয়ে গেছে। অ্যাডমিন আরো ক্রেডিট দিলে (বা কিস্তি শোধ করলে) আবার কিনতে পারবেন।', ['limit' => \App\Support\Money::format($acc->credit_limit)]), $e['reason']);
+        $acc->update(['credit_limit' => $acc->credit_used + 5000]);
+        $this->assertTrue(app(CreditService::class)->eligibility($sk->fresh())['ok']);
+    }
+
     public function test_next_credit_purchase_blocked_until_previous_is_fully_paid(): void
     {
+        Setting::set('credit_single_open_purchase', '1'); // ঐচ্ছিক পুরনো নিয়ম (সেটিংস থেকে চালু করলে)
         $sk = $this->shopkeeper(fieldVerified: true);
         $orders = app(OrderService::class);
         $orders->place($sk, [$this->rice->id => 1], 'credit', $this->creditExtra());

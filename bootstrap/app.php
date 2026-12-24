@@ -41,6 +41,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'payment/shurjopay/*',
             'payment/paystation/*',
             'payment/paystation-ipn',
+            'payment/eps/*',
             'payment/card/*',
             'payment/stripe/*',
             'payment/stripe-webhook',

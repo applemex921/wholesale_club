@@ -200,6 +200,7 @@ class OrderService
                     'business_name' => $profile->business_name,
                     'address' => $profile->address,
                     'upazila' => $profile->upazila?->name_bn,
+                    'district' => $profile->upazila?->district?->name_bn,
                     'phone' => $shopkeeper->phone,
                 ],
                 'photo_path' => $extra['photo_path'] ?? null,

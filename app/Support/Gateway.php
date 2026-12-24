@@ -151,6 +151,30 @@ class Gateway
         return $c['enabled'] && $c['merchant_id'] && $c['password'];
     }
 
+    /** v6.1 EPS: User Name + Password + Store ID + Hash Key (স্যান্ডবক্সে EPS এর দেওয়া টেস্ট তথ্য) */
+    public static function eps(): array
+    {
+        $sandbox = Setting::enabled('eps_sandbox');
+
+        return [
+            'enabled' => Setting::enabled('eps_enabled'),
+            'sandbox' => $sandbox,
+            'base_url' => $sandbox ? 'https://sandboxpgapi.eps.com.bd' : 'https://pgapi.eps.com.bd',
+            'username' => trim((string) Setting::get('eps_username')),
+            'password' => (string) Setting::get('eps_password'),
+            'store_id' => trim((string) Setting::get('eps_store_id')),
+            'hash_key' => trim((string) Setting::get('eps_hash_key')),
+            'transaction_type' => (int) (Setting::get('eps_transaction_type') ?: 10),
+        ];
+    }
+
+    public static function epsReady(): bool
+    {
+        $c = self::eps();
+
+        return $c['enabled'] && $c['username'] && $c['password'] && $c['store_id'] && $c['hash_key'];
+    }
+
     /** ব্যাংক কার্ড গেটওয়ে (MPGS) — সুপার অ্যাডমিন → সেটআপ → কার্ড/ব্যাংক এ যত খুশি যোগ করা যায় */
     public static function cards()
     {
@@ -233,6 +257,6 @@ class Gateway
     public static function onlineReady(): bool
     {
         return self::sslcReady() || self::bkashReady() || self::nagadReady() || self::aamarpayReady()
-            || self::shurjopayReady() || self::paystationReady() || self::stripeReady() || self::cards()->isNotEmpty();
+            || self::shurjopayReady() || self::paystationReady() || self::epsReady() || self::stripeReady() || self::cards()->isNotEmpty();
     }
 }

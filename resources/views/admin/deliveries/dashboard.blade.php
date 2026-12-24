@@ -21,7 +21,8 @@
         <div class="rounded-2xl bg-slate-50 dark:bg-white/5 p-3 text-sm space-y-1">
             <div class="font-semibold flex items-center gap-1.5"><x-icon name="map-pin" class="w-4 h-4 text-rose-500" /> {{ __('যেখানে দেবেন') }}</div>
             <div>{{ $p?->business_name }} — {{ $o->shopkeeper?->name }}</div>
-            <div class="text-slate-500">{{ $p?->address }}, {{ $p?->upazila?->label }}</div>
+            <div class="text-slate-500">{{ $o->deliveryAddress() ?: trim($p?->address . ', ' . $p?->upazila?->label, ', ') }}</div>
+            @if ($o->addressNote())<div class="text-xs text-amber-700 dark:text-amber-300">{{ __('ঠিকানার নোট:') }} {{ $o->addressNote() }}</div>@endif
             <a href="tel:{{ $o->shopkeeper?->phone }}" class="text-brand-600 font-semibold">{{ $o->shopkeeper?->phone }}</a>
         </div>
         @if ($o->supplyOrders->isNotEmpty())

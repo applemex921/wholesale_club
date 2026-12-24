@@ -50,6 +50,11 @@ class ProductRequest extends FormRequest
             'delivery_days_credit' => ['nullable', 'integer', 'min:0', 'max:90'],
             // যত খুশি ছবি (একসাথে সর্বোচ্চ ১০টা আপলোড, পরে আরও যোগ করা যায়)
             'images' => ['nullable', 'array', 'max:20'],
+            // v6.1: ছবির মাপ (W × H px) — খালি রাখলে সাধারণ সেটিং
+            'img_w' => ['nullable', 'required_with:img_h', 'integer', 'min:100', 'max:3000'],
+            'img_h' => ['nullable', 'required_with:img_w', 'integer', 'min:100', 'max:3000'],
+            'img_fit' => ['nullable', 'in:cover,contain'],
+            'img_resize_old' => ['nullable', 'boolean'],
             'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'], // v6.1: ব্রাউজারেই ছোট করে পাঠায়, তাই বড় ছবিও চলে
             'remove_images' => ['nullable', 'array'], 'remove_images.*' => ['integer'],
             'image_order' => ['nullable', 'array'], 'image_order.*' => ['integer'],

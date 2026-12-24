@@ -156,7 +156,9 @@
     <div class="card text-sm space-y-1">
         <h3 class="card-title flex items-center gap-2 mb-3">{{ __('দোকানদার ও টাইমলাইন') }}</h3>
         <div>@if ($zonal)<b>{{ $order->shopkeeper->name }}</b>@else<a class="text-brand-600 dark:text-brand-300" href="{{ route('admin.shopkeepers.show', $order->shopkeeper) }}">{{ $order->shopkeeper->name }}</a>@endif — {{ $order->shopkeeper->phone }}</div>
-        <div class="text-slate-600">{{ $order->address_snapshot['business_name'] ?? '' }}, {{ $order->address_snapshot['address'] ?? '' }}, {{ $order->address_snapshot['upazila'] ?? '' }}</div>
+        <div class="text-slate-600">{{ $order->address_snapshot['business_name'] ?? '' }}</div>
+        <div class="flex gap-1.5"><x-icon name="map-pin" class="w-4 h-4 text-rose-500 shrink-0 mt-0.5" /><span><b>{{ __('ডেলিভারি ঠিকানা:') }}</b> {{ $order->deliveryAddress() }}</span></div>
+        @if ($order->addressNote())<div class="text-slate-600">{{ __('ঠিকানার নোট:') }} {{ $order->addressNote() }}</div>@endif
         <div>{{ __('শপ:') }} {{ $order->shop->name }}</div>
         @if ($order->note)<div class="mt-1 rounded-lg bg-amber-50 dark:bg-amber-500/10 px-3 py-2 text-amber-800 dark:text-amber-200">{{ __('নোট:') }} {{ $order->note }}</div>@endif
         @if (! empty($order->address_snapshot['alt_phone']))<div>{{ __('বিকল্প মোবাইল:') }} {{ $order->address_snapshot['alt_phone'] }}</div>@endif

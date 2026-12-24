@@ -135,6 +135,20 @@ class Order extends Model
         return $this->hasOne(CashbackAward::class);
     }
 
+    /** v6.1: ডেলিভারির পূর্ণ ঠিকানা এক লাইনে — বাসা নং, এলাকা/পাড়া, উপজেলা, জেলা (পুরনো অর্ডারে যা আছে তাই) */
+    public function deliveryAddress(): string
+    {
+        $a = (array) $this->address_snapshot;
+        $parts = [$a['house_no'] ?? null, $a['address'] ?? null, $a['upazila'] ?? null, $a['district'] ?? null];
+
+        return implode(', ', array_filter(array_map(fn ($v) => trim((string) $v), $parts), fn ($v) => $v !== ''));
+    }
+
+    public function addressNote(): ?string
+    {
+        return ((array) $this->address_snapshot)['address_note'] ?? null ?: null;
+    }
+
     /**
      * দোকানদারকে মোট কত দিতে হবে।
      * ক্যাশ/ওয়ালেট/অনলাইন: total (ছাড়ের পরে + সার্ভিস চার্জ + ডেলিভারি চার্জ)

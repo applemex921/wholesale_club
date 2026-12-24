@@ -170,7 +170,7 @@ class ProductController extends AdminController
 
     private function fields(ProductRequest $request): array
     {
-        $data = $request->safe()->except(['images', 'remove_images', 'image_order', 'initial_qty', 'initial_shop_id', 'supplier', 'invoice_no', 'stock_all_shops', 'add_qty_all', 'area_scope', 'area_districts', 'area_upazilas', 'area_shops']);
+        $data = $request->safe()->except(['images', 'remove_images', 'image_order', 'initial_qty', 'initial_shop_id', 'supplier', 'invoice_no', 'stock_all_shops', 'add_qty_all', 'area_scope', 'area_districts', 'area_upazilas', 'area_shops', 'img_resize_old']);
         if ($request->has('supplier_id')) {
             $data['supplier_id'] = $request->filled('supplier_id') ? (int) $request->input('supplier_id') : null;
             $data['supplier_price'] = $request->filled('supplier_price') ? $request->input('supplier_price') : null;
@@ -212,21 +212,37 @@ class ProductController extends AdminController
         foreach ((array) $request->input('image_order', []) as $sort => $id) {
             $product->images()->whereKey((int) $id)->update(['sort' => (int) $sort]);
         }
+        // v6.1: মাপ বদলালে চাইলে আগের ছবিগুলোও নতুন মাপে
+        if ($request->boolean('img_resize_old') && $product->imgSize()) {
+            foreach ($product->images()->get() as $img) {
+                $disk = Storage::disk('public');
+                if ($disk->exists($img->path)) {
+                    $new = $this->storeImage($disk->path($img->path), $product);
+                    $disk->delete($img->path);
+                    $img->update(['path' => $new]);
+                }
+            }
+        }
         $next = (int) $product->images()->max('sort') + 1;
         foreach ((array) $request->file('images', []) as $file) {
-            $product->images()->create(['path' => $this->storeImage($file), 'sort' => $next++]);
+            $product->images()->create(['path' => $this->storeImage($file->getRealPath(), $product), 'sort' => $next++]);
         }
         $product->forceFill(['image' => $product->images()->value('path')])->save();
     }
 
-    /** র‍্যান্ডম নাম + resize + webp compress */
-    private function storeImage(UploadedFile $file): string
+    /** র‍্যান্ডম নাম + resize + webp compress; v6.1: প্রোডাক্টে W × H দেওয়া থাকলে ঠিক ওই মাপে (কেটে বা পুরো ছবি রেখে) */
+    private function storeImage(string $source, ?Product $product = null): string
     {
         $path = 'products/' . Str::uuid() . '.webp';
-        $image = Image::read($file->getRealPath())
-            ->scaleDown(width: $max = max(600, min(2000, (int) \App\Models\Setting::get('product_img_max', 1000))), height: $max)
-            ->toWebp(quality: 80);
-        Storage::disk('public')->put($path, (string) $image);
+        $image = Image::read($source)->orient();
+        if ($size = $product?->imgSize()) {
+            [$w, $h] = $size;
+            $image = $product->img_fit === 'contain' ? $image->contain($w, $h, 'ffffff') : $image->cover($w, $h);
+        } else {
+            $max = max(600, min(2000, (int) \App\Models\Setting::get('product_img_max', 1000)));
+            $image = $image->scaleDown(width: $max, height: $max);
+        }
+        Storage::disk('public')->put($path, (string) $image->toWebp(quality: 80));
 
         return $path;
     }

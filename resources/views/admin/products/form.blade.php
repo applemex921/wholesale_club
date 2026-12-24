@@ -64,6 +64,33 @@
             </div>
             <div class="mt-2 text-xs text-slate-500">{{ __('jpg/png/webp, যত বড়ই হোক — ব্রাউজারেই ছোট করে পাঠায়। একবারে ২০টা, পরে আরও যোগ করা যায়।') }}</div>
             @error('images')<div class="err">{{ $message }}</div>@enderror @error('images.*')<div class="err">{{ $message }}</div>@enderror
+
+            {{-- v6.1 ছবির মাপ (W × H): খালি রাখলে সাইটের সাধারণ সেটিং (অ্যাডমিন → ছবি দেখানোর নিয়ম) --}}
+            <div class="mt-4 rounded-xl bg-slate-50 dark:bg-white/[.03] p-3 space-y-3"
+                 x-data="{ w: {{ Js::from(old('img_w', $product->img_w)) }}, h: {{ Js::from(old('img_h', $product->img_h)) }}, fit: {{ Js::from(old('img_fit', $product->img_fit ?: 'cover')) }} }">
+                <div class="flex items-center gap-2 text-sm font-semibold"><x-icon name="crop" class="w-4 h-4 text-brand-600" /> {{ __('ছবির সাইজ (প্রস্থ × উচ্চতা)') }}</div>
+                <div class="flex flex-wrap gap-1.5">
+                    @foreach ([[800, 800, '১:১'], [800, 1000, '৪:৫'], [1000, 750, '৪:৩'], [1280, 720, '১৬:৯'], [600, 900, '২:৩']] as [$pw, $ph, $pl])
+                        <button type="button" class="btn btn-sm" :class="w == {{ $pw }} && h == {{ $ph }} && 'border-brand-500! bg-brand-50! text-brand-700!'" @click="w = {{ $pw }}; h = {{ $ph }}">{{ $pw }}×{{ $ph }} <span class="text-slate-400">({{ $pl }})</span></button>
+                    @endforeach
+                    <button type="button" class="btn btn-sm" @click="w = ''; h = ''">{{ __('সাধারণ সেটিং') }}</button>
+                </div>
+                <div class="flex flex-wrap items-end gap-2">
+                    <div><label class="label">{{ __('প্রস্থ (W) px') }}</label><input type="number" name="img_w" x-model="w" min="100" max="3000" class="input w-28" placeholder="800"></div>
+                    <span class="pb-2.5 font-bold text-slate-400">×</span>
+                    <div><label class="label">{{ __('উচ্চতা (H) px') }}</label><input type="number" name="img_h" x-model="h" min="100" max="3000" class="input w-28" placeholder="800"></div>
+                    <div class="w-14 rounded-md border-2 border-dashed border-brand-400 bg-white dark:bg-slate-900 mb-1" x-show="w && h" :style="`aspect-ratio: ${w} / ${h}; max-height: 4.5rem`" title="{{ __('দেখতে এমন হবে') }}"></div>
+                </div>
+                <div class="flex flex-wrap gap-4 text-sm" x-show="w && h">
+                    <label class="flex items-center gap-1.5"><input type="radio" name="img_fit" value="cover" x-model="fit" class="check"> {{ __('কেটে ঠিক এই মাপে') }}</label>
+                    <label class="flex items-center gap-1.5"><input type="radio" name="img_fit" value="contain" x-model="fit" class="check"> {{ __('পুরো ছবি রেখে (চারপাশে সাদা)') }}</label>
+                </div>
+                @if ($product->exists && $product->images->count())
+                    <label class="flex items-center gap-1.5 text-sm" x-show="w && h"><input type="checkbox" name="img_resize_old" value="1" class="check"> {{ __('আগের ছবিগুলোও এই মাপে বদলান') }}</label>
+                @endif
+                <div class="text-xs text-slate-500">{{ __('খালি রাখলে সব প্রোডাক্টের মতো সাধারণ সেটিং চলবে। মাপ দিলে নতুন আপলোড করা ছবি এই মাপে সেভ হবে, আর দোকানদার/কাস্টমার কার্ডে এই আকারে দেখাবে।') }}</div>
+                @error('img_w')<div class="err">{{ $message }}</div>@enderror @error('img_h')<div class="err">{{ $message }}</div>@enderror
+            </div>
         </div>
     </div>
 

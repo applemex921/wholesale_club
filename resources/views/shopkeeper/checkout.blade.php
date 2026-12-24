@@ -114,11 +114,42 @@
                 @endif
                 <div><label class="label">{{ __('মোবাইল *') }}</label><input name="contact_phone" value="{{ old('contact_phone', $user->phone) }}" class="input" required inputmode="tel" pattern="01[3-9][0-9]{8}"></div>
                 <div><label class="label">{{ __('বিকল্প মোবাইল') }}</label><input name="alt_phone" value="{{ old('alt_phone', $user->profile?->alt_phone) }}" class="input" inputmode="tel" pattern="01[3-9][0-9]{8}" placeholder="01XXXXXXXXX"></div>
-                <div class="sm:col-span-2"><label class="label">{{ __('পূর্ণ ঠিকানা *') }}</label><input name="address" value="{{ old('address', $user->profile?->address) }}" class="input" required maxlength="255"></div>
+            </div>
+            {{-- v6.1 পূর্ণ ডেলিভারি ঠিকানা: বিভাগ → জেলা → উপজেলা, এলাকা/পাড়া, বাসা নং, ঠিকানার নোট (প্রোফাইল থেকে বসানো) --}}
+            @php $pu = $user->profile?->upazila; @endphp
+            <div class="flex items-center gap-2 text-sm font-bold text-slate-900 dark:text-white pt-1"><x-icon name="map-pin" class="w-4 h-4 text-rose-500" /> {{ __('ডেলিভারি ঠিকানা') }}</div>
+            <div x-data="locationPicker({ division: '{{ old('division_id', $pu?->district?->division_id) }}', district: '{{ old('district_id', $pu?->district_id) }}', upazila: '{{ old('upazila_id', $pu?->id) }}' })" class="grid sm:grid-cols-3 gap-3">
+                <div>
+                    <label class="label">{{ __('বিভাগ *') }}</label>
+                    <select name="division_id" x-model="division" @change="loadDistricts()" class="input" required>
+                        <option value="">{{ __('বাছাই করুন') }}</option>
+                        @foreach ($divisions as $d)<option value="{{ $d->id }}">{{ $d->label }}</option>@endforeach
+                    </select>
+                </div>
+                <div>
+                    <label class="label">{{ __('জেলা *') }}</label>
+                    <select name="district_id" x-model="district" @change="loadUpazilas()" class="input" required>
+                        <option value="">{{ __('বাছাই করুন') }}</option>
+                        <template x-for="d in districts" :key="d.id"><option :value="d.id" x-text="d.label" :selected="d.id == district"></option></template>
+                    </select>
+                    @error('district_id')<div class="err">{{ $message }}</div>@enderror
+                </div>
+                <div>
+                    <label class="label">{{ __('উপজেলা / থানা *') }}</label>
+                    <select name="upazila_id" x-model="upazila" class="input" required>
+                        <option value="">{{ __('বাছাই করুন') }}</option>
+                        <template x-for="u in upazilas" :key="u.id"><option :value="u.id" x-text="u.label" :selected="u.id == upazila"></option></template>
+                    </select>
+                    @error('upazila_id')<div class="err">{{ $message }}</div>@enderror
+                </div>
+            </div>
+            <div class="grid sm:grid-cols-2 gap-3">
+                <div><label class="label">{{ __('এলাকা / পাড়া / গ্রাম, রোড *') }}</label><input name="address" value="{{ old('address', $user->profile?->address) }}" class="input" required maxlength="255" placeholder="{{ __('যেমন: পূর্ব পাড়া, কলেজ রোড') }}">@error('address')<div class="err">{{ $message }}</div>@enderror</div>
+                <div><label class="label">{{ __('বাসা / দোকান / হোল্ডিং নম্বর') }}</label><input name="house_no" value="{{ old('house_no') }}" class="input" maxlength="120" placeholder="{{ __('যেমন: বাসা ১২, ২য় তলা') }}"></div>
+                <div class="sm:col-span-2"><label class="label">{{ __('ঠিকানার নোট (চেনার চিহ্ন)') }}</label><input name="address_note" value="{{ old('address_note') }}" class="input" maxlength="255" placeholder="{{ __('যেমন: মসজিদের পাশে, নীল গেট') }}"></div>
                 <div class="sm:col-span-2"><label class="label">{{ __('অর্ডার নোট (ঐচ্ছিক)') }}</label><textarea name="note" rows="2" class="input" maxlength="500" placeholder="{{ __('যেমন: বিকেলে ডেলিভারি দিন') }}">{{ old('note') }}</textarea></div>
             </div>
             <div class="flex flex-wrap gap-2 text-xs">
-                <span class="badge bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300"><x-icon name="map-pin" class="w-3.5 h-3.5" /> {{ $user->profile?->upazila?->label }}</span>
                 <span class="badge bg-slate-100 text-slate-600 dark:bg-white/5 dark:text-slate-300"><x-icon name="store" class="w-3.5 h-3.5" /> {{ $user->profile?->shop?->name }}</span>
             </div>
         </section>

@@ -18,7 +18,7 @@
 @section('content')
 <nav class="text-sm text-slate-500"><a href="{{ route('home') }}" class="hover:underline">{{ __('হোম') }}</a> › <a href="{{ route('public.shop') }}" class="hover:underline">{{ __('শপ') }}</a> › <span>{{ $product->name }}</span></nav>
 <div class="grid md:grid-cols-2 gap-6 items-start">
-    <x-product-gallery :urls="$product->imageUrls()" :alt="$product->name" rounded="rounded-3xl" class="card p-0!" />
+    <x-product-gallery :urls="$product->imageUrls()" :alt="$product->name" :size="$product->imgSize()" :fit="$product->img_fit" rounded="rounded-3xl" class="card p-0!" />
     <div class="space-y-4">
         <div class="text-xs font-semibold uppercase tracking-wide text-brand-600">{{ $product->category?->name }}</div>
         <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">{{ $product->name }}</h1>
@@ -38,7 +38,7 @@
     <h2 class="text-lg font-extrabold">{{ __('একই ধরনের প্রোডাক্ট') }}</h2>
     <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
         @foreach ($related as $p)
-            <a href="{{ route('public.product', [$p->id, \App\Http\Controllers\SeoController::slug($p->name)]) }}" class="card p-3!"><x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" class="mb-2" /><div class="text-sm font-bold line-clamp-2">{{ $p->name }}</div></a>
+            <a href="{{ route('public.product', [$p->id, \App\Http\Controllers\SeoController::slug($p->name)]) }}" class="card p-3!"><x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" :size="$p->imgSize()" :fit="$p->img_fit" class="mb-2" /><div class="text-sm font-bold line-clamp-2">{{ $p->name }}</div></a>
         @endforeach
     </div>
 @endif

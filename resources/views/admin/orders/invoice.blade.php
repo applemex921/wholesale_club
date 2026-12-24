@@ -21,7 +21,7 @@
 <table style="border:none">
     <tr style="border:none">
         <td style="border:none"><b>{{ __('ইনভয়েস:') }}</b> {{ $order->order_no }}<br><b>{{ __('তারিখ:') }}</b> {{ $order->placed_at?->format('d/m/Y') }}<br><b>{{ __('পেমেন্ট:') }}</b> {{ __('status.' . $order->payment_type) }} ({{ __('status.' . $order->payment_status) }})</td>
-        <td style="border:none" class="r"><b>{{ $order->shopkeeper->profile?->business_name }}</b><br>{{ $order->shopkeeper->name }} — {{ $order->shopkeeper->phone }}<br>{{ $order->address_snapshot['address'] ?? '' }}, {{ $order->address_snapshot['upazila'] ?? '' }}<br>{{ __('শপ:') }} {{ $order->shop->name }}</td>
+        <td style="border:none" class="r"><b>{{ $order->shopkeeper->profile?->business_name }}</b><br>{{ $order->shopkeeper->name }} — {{ $order->shopkeeper->phone }}<br>{{ $order->deliveryAddress() }}@if ($order->addressNote())<br>{{ __('ঠিকানার নোট:') }} {{ $order->addressNote() }}@endif<br>{{ __('শপ:') }} {{ $order->shop->name }}</td>
     </tr>
 </table>
 <table>

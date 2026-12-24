@@ -101,6 +101,26 @@ class V61FeaturesTest extends TestCase
         $this->assertSame(10, (int) ShopStock::where('product_id', $dal->id)->where('shop_id', $this->shop2->id)->value('quantity'));
     }
 
+    public function test_product_image_size_w_x_h(): void
+    {
+        \Illuminate\Support\Facades\Storage::fake('public');
+        $base = ['category_id' => $this->cat->id, 'name' => 'ছবি', 'sku' => 'IMG1', 'price' => 100, 'unit' => 'kg', 'status' => 'active', 'audience' => 'all', 'area_scope' => 'all'];
+        $this->actingAs($this->admin)->get('/admin/products/create')->assertOk()->assertSee('name="img_w"', false)->assertSee('name="img_h"', false);
+        $this->post('/admin/products', $base + ['img_w' => 500])->assertSessionHasErrors('img_h');
+        $this->post('/admin/products', $base + ['img_w' => 400, 'img_h' => 600, 'img_fit' => 'cover',
+            'images' => [\Illuminate\Http\UploadedFile::fake()->image('a.jpg', 1200, 900)]])->assertSessionHasNoErrors();
+        $p = Product::where('sku', 'IMG1')->firstOrFail();
+        $this->assertSame([400, 600], $p->imgSize());
+        $sz = getimagesizefromstring(\Illuminate\Support\Facades\Storage::disk('public')->get($p->images()->first()->path));
+        $this->assertSame([400, 600], [$sz[0], $sz[1]]);
+
+        // মাপ বদলে আগের ছবিও নতুন মাপে
+        $this->put("/admin/products/{$p->id}", $base + ['img_w' => 300, 'img_h' => 300, 'img_fit' => 'contain', 'img_resize_old' => 1])->assertSessionHasNoErrors();
+        $sz = getimagesizefromstring(\Illuminate\Support\Facades\Storage::disk('public')->get($p->images()->first()->path));
+        $this->assertSame([300, 300], [$sz[0], $sz[1]]);
+        $this->assertStringContainsString('aspect-ratio: 300 / 300', view('components.product-gallery', ['urls' => ['x.webp'], 'size' => [300, 300], 'slot' => '', 'attributes' => new \Illuminate\View\ComponentAttributeBag()])->render());
+    }
+
     public function test_everyone_product_shows_even_without_stock_in_own_shop(): void
     {
         $far = $this->buyer('01911111111', 'shop', $this->shop2); // এই শপে চালের স্টক নেই
@@ -378,19 +398,17 @@ class V61FeaturesTest extends TestCase
         $this->get('/credit')->assertOk()->assertSee('NID পেছনে *');
     }
 
-    public function test_shopkeeper_pending_after_otp_customer_approved(): void
+    public function test_shopkeeper_and_customer_auto_active_after_otp(): void
     {
         $this->get('/locale/country/1');
         $this->post('/register', $this->regData(['account_type' => 'shop', 'business_name' => 'Dokan', 'phone' => '01812340021']))->assertRedirect(route('otp.show'));
         preg_match('/(\d{6})/', SmsLog::where('phone', '01812340021')->latest('id')->value('message'), $m);
         $this->post('/verify-otp', ['code' => $m[1]])->assertRedirect(route('dashboard'));
         $shop = User::where('phone', '01812340021')->firstOrFail();
-        $this->assertSame('pending', $shop->profile->verification_status);
-        $this->get('/dashboard')->assertOk()->assertSee('আপনার অ্যাকাউন্ট এখনো যাচাই হয়নি।');
-
-        $this->actingAs($this->admin)->get('/admin/shopkeepers?status=pending')->assertOk()->assertSee('01812340021');
-        $this->post("/admin/shopkeepers/{$shop->id}/approve")->assertSessionHas('success');
-        $this->actingAs($shop->fresh())->get('/dashboard')->assertOk()->assertDontSee('এখনো যাচাই হয়নি')->assertSee('আপনার অ্যাকাউন্ট যাচাই হয়েছে।');
+        $this->assertSame('approved', $shop->profile->verification_status);
+        $this->assertNotNull($shop->profile->verified_at);
+        $this->get('/dashboard')->assertOk()->assertDontSee('এখনো যাচাই হয়নি');
+        $this->actingAs($this->admin)->get('/admin/shopkeepers?status=pending')->assertOk()->assertDontSee('01812340021');
 
         auth()->logout();
         $this->flushSession();
@@ -401,5 +419,13 @@ class V61FeaturesTest extends TestCase
         $cust = User::where('phone', '01812340022')->firstOrFail();
         $this->assertSame('approved', $cust->profile->verification_status);
         $this->get('/dashboard')->assertOk()->assertDontSee('এখনো যাচাই হয়নি');
+    }
+
+    public function test_admin_opens_deleted_or_profileless_shopkeeper(): void
+    {
+        $u = User::create(['name' => 'No Profile', 'role' => 'shopkeeper', 'phone' => '01812340031', 'password' => 'x12345678', 'status' => 'active']);
+        $this->actingAs($this->admin)->get("/admin/shopkeepers/{$u->id}")->assertOk();
+        $u->delete();
+        $this->get("/admin/shopkeepers/{$u->id}")->assertOk()->assertSee('ডিলিট করা হয়েছে');
     }
 }

@@ -41,7 +41,7 @@
         @php $stock = (int) $p->stocks->first()?->available(); @endphp
         @php $urls = $p->imageUrls(); $off = $p->discountBadge(); $orig = $p->originalPrice(); @endphp
         <div class="card p-3! flex flex-col group relative hover:shadow-[0_18px_40px_-18px_rgba(79,70,229,.45)] hover:-translate-y-1 transition duration-300">
-            <x-product-gallery :urls="$urls" :alt="$p->name" class="mb-3">
+            <x-product-gallery :urls="$urls" :alt="$p->name" :size="$p->imgSize()" :fit="$p->img_fit" class="mb-3">
                 <x-slot:icon><span class="icon-tile tile-{{ $p->category?->colorName() ?? 'indigo' }} w-16! h-16! rounded-2xl!"><x-icon :name="$p->category?->iconName() ?? 'package'" class="w-8! h-8!" /></span></x-slot:icon>
                 <div class="absolute top-2 inset-x-2 flex flex-wrap items-start justify-between gap-1 pointer-events-none">
                     @if ($stock > 0)

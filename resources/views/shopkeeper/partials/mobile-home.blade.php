@@ -99,7 +99,7 @@
             <div class="flex gap-2.5 overflow-x-auto snap-x pb-1 -mx-4 px-4 scroll-thin">
                 @foreach ($forYou as $p)
                     <a href="{{ route('catalog', ['q' => $p->name]) }}" class="m-prod">
-                        <x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" class="block" />
+                        <x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" :size="$p->imgSize()" :fit="$p->img_fit" class="block" />
                         <span class="mt-2 block text-[12px] font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-snug">{{ $p->name }}</span>
                         <span class="mt-1 flex items-center gap-1.5"><b class="text-sm text-brand-600 dark:text-amber-300">৳{{ number_format((float) $p->salePrice()) }}</b>@if ($p->originalPrice())<s class="text-[10px] text-slate-400">৳{{ number_format((float) $p->originalPrice()) }}</s>@endif</span>
                     </a>

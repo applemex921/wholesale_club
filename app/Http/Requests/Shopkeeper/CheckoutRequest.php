@@ -31,6 +31,11 @@ class CheckoutRequest extends FormRequest
             'customer_name' => ['required', 'string', 'max:120'],
             'business_name' => [$this->user()?->isCustomer() ? 'nullable' : 'required', 'string', 'max:150'], // v6.0: কাস্টমারের দোকান নেই
             'address' => ['required', 'string', 'max:255'],
+            // v6.1 পূর্ণ ডেলিভারি ঠিকানা (না দিলে প্রোফাইলের জেলা/উপজেলা)
+            'district_id' => ['nullable', 'integer', 'exists:districts,id'],
+            'upazila_id' => ['nullable', 'integer', 'exists:upazilas,id'],
+            'house_no' => ['nullable', 'string', 'max:120'],
+            'address_note' => ['nullable', 'string', 'max:255'],
             'contact_phone' => ['required', 'regex:/^01[3-9][0-9]{8}$/'],
             'alt_phone' => ['nullable', 'regex:/^01[3-9][0-9]{8}$/'],
             'note' => ['nullable', 'string', 'max:500'],
@@ -53,6 +58,10 @@ class CheckoutRequest extends FormRequest
         return [function ($validator) {
             if ($this->input('payment_type') === 'credit' && ! $this->filled('photo_data') && ! $this->hasFile('photo_file')) {
                 $validator->errors()->add('photo_data', __('ক্রেডিট অর্ডারে আপনার ছবি তোলা বাধ্যতামূলক।'));
+            }
+            if ($this->filled('upazila_id') && $this->filled('district_id')
+                && (int) \App\Models\Upazila::whereKey($this->input('upazila_id'))->value('district_id') !== (int) $this->input('district_id')) {
+                $validator->errors()->add('upazila_id', __('উপজেলাটি বাছাই করা জেলার মধ্যে নেই।'));
             }
             if (! array_filter((array) $this->input('items', []))) {
                 $validator->errors()->add('items', __('কমপক্ষে একটি প্রোডাক্ট রাখুন।'));

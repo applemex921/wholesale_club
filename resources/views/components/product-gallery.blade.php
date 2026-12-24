@@ -5,16 +5,22 @@
 |   • ছবির আকার (চারকোনা/লম্বা/চওড়া) আর "পুরো ঘর ভরবে / পুরো ছবি দেখাবে" — অ্যাডমিন → ব্যবসার নিয়ম → প্রোডাক্টের ছবি
 | ব্যবহার: <x-product-gallery :urls="$p->imageUrls()" :alt="$p->name"> ...ব্যাজ... </x-product-gallery>
 --}}
-@props(['urls' => [], 'alt' => '', 'rounded' => 'rounded-2xl', 'icon' => null])
+@props(['urls' => [], 'alt' => '', 'rounded' => 'rounded-2xl', 'icon' => null, 'size' => null, 'fit' => null])
 @php
     $S = \App\Models\Setting::class;
     $ratio = ['square' => 'aspect-square', 'portrait' => 'aspect-[4/5]', 'landscape' => 'aspect-[4/3]', 'wide' => 'aspect-video'][$S::get('product_img_ratio', 'square')] ?? 'aspect-square';
-    $fit = $S::get('product_img_fit', 'cover') === 'contain' ? 'object-contain p-1' : 'object-cover';
+    $fit = ($fit ?? $S::get('product_img_fit', 'cover')) === 'contain' ? 'object-contain p-1' : 'object-cover';
+    // v6.1: প্রোডাক্টের নিজস্ব মাপ (W × H) দেওয়া থাকলে সেই আকারে
+    $sizeStyle = '';
+    if (is_array($size) && count($size) === 2 && $size[0] > 0 && $size[1] > 0) {
+        $ratio = '';
+        $sizeStyle = 'aspect-ratio: ' . (int) $size[0] . ' / ' . (int) $size[1] . ';';
+    }
     $auto = $S::enabled('product_img_autoplay');
     $speed = max(0.6, min(6, (float) $S::get('product_img_speed', 1.2)));
     $urls = array_values($urls);
 @endphp
-<div {{ $attributes->merge(['class' => "relative $ratio $rounded overflow-hidden bg-linear-to-br from-slate-50 to-brand-50/60 dark:from-white/[.03] dark:to-brand-500/10 select-none"]) }}
+<div @if ($sizeStyle) style="{{ $sizeStyle }}" @endif {{ $attributes->merge(['class' => "relative $ratio $rounded overflow-hidden bg-linear-to-br from-slate-50 to-brand-50/60 dark:from-white/[.03] dark:to-brand-500/10 select-none"]) }}
      x-data="productGallery({{ count($urls) }}, {{ $auto ? 'true' : 'false' }}, {{ $speed }})"
      @mouseenter="enter" @mouseleave="leave" @touchstart.passive="ts" @touchend="te" @touchcancel="te">
     @if (count($urls))

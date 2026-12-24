@@ -39,6 +39,14 @@ class GatewayController extends Controller
         return $this->result($payments->paystationReturn($tran, $request->all()), in_array($status, ['canceled', 'cancelled'], true) ? 'cancel' : null);
     }
 
+    /** v6.1 EPS থেকে ফেরা: /payment/eps/{tran}/success|fail|cancel */
+    public function eps(Request $request, string $tran, string $type, PaymentService $payments)
+    {
+        abort_unless(in_array($type, ['success', 'fail', 'cancel'], true), 404);
+
+        return $this->result($payments->epsReturn($tran, $type, $request->only(['Status', 'status', 'MerchantTransactionId', 'merchantTransactionId', 'EPSTransactionId'])), $type === 'cancel' ? 'cancel' : null);
+    }
+
     /** PayStation IPN (সফল লেনদেনে PayStation সার্ভার থেকে JSON POST) — 2xx না পেলে PayStation আবার পাঠায় */
     public function paystationIpn(Request $request, PaymentService $payments)
     {

@@ -96,6 +96,13 @@ class Setting extends Model
         'paystation_sandbox' => '1',
         'paystation_merchant_id' => '',
         'paystation_password' => '',
+        'eps_enabled' => '0',                    // v6.1 EPS (eps.com.bd) — বিকাশ/নগদ/রকেট/কার্ড/ব্যাংক
+        'eps_sandbox' => '1',
+        'eps_username' => '',
+        'eps_password' => '',
+        'eps_store_id' => '',
+        'eps_hash_key' => '',
+        'eps_transaction_type' => '10',          // EPS এর Postman কালেকশনের transactionTypeId
         'stripe_enabled' => '0',                 // Stripe — আন্তর্জাতিক কার্ড (বিদেশি কোম্পানি অ্যাকাউন্ট লাগে)
         'stripe_sandbox' => '1',                 // শুধু দেখানোর জন্য: sk_test_ কী = টেস্ট, sk_live_ = লাইভ
         'stripe_secret_key' => '',
@@ -122,7 +129,7 @@ class Setting extends Model
         'otp_show_on_screen' => '0',              // শুধু টেস্টের জন্য: SMS প্রোভাইডার না থাকলে OTP স্ক্রিনে দেখাবে (লাইভে বন্ধ)
         // ---------- v4.0: ক্রেডিট নিয়ম, ফিল্ড যাচাই, চার্জ, ডেলিভারি, ক্যাশব্যাক, প্রফিট ----------
         'credit_requires_field_verification' => '1', // ফিল্ড অফিসারের যাচাই + অ্যাডমিন অনুমোদন ছাড়া ক্রেডিট নয়
-        'credit_single_open_purchase' => '1',    // আগের ক্রেডিট কেনার সব বকেয়া শোধ না হলে নতুন ক্রেডিট কেনা বন্ধ
+        'credit_single_open_purchase' => '0',    // v6.1: বন্ধ — লিমিট শেষ না হওয়া পর্যন্ত যতবার খুশি ক্রেডিটে কেনা যায় (চালু করলে আগের বকেয়া শোধ না হলে নতুন ক্রেডিট কেনা বন্ধ)
         'credit_limit_options' => '2000,5000,10000,20000', // ফিল্ড অফিসার যেসব লিমিট সুপারিশ করতে পারে
         'field_manager_review' => '1',           // অফিসারের রিপোর্ট আগে ফিল্ড ম্যানেজার দেখে অ্যাডমিনকে পাঠাবে
         'field_require_gps' => '1',              // ভিজিট রিপোর্টে GPS লোকেশন বাধ্যতামূলক
@@ -210,7 +217,7 @@ class Setting extends Model
     public const SECRETS = [
         'sms_api_key', 'sms_password', 'sms_twilio_token',
         'sslc_store_password', 'bkash_app_key', 'bkash_app_secret', 'bkash_password',
-        'nagad_merchant_private_key', 'aamarpay_signature_key', 'shurjopay_password', 'paystation_password',
+        'nagad_merchant_private_key', 'aamarpay_signature_key', 'shurjopay_password', 'paystation_password', 'eps_password', 'eps_hash_key',
         'stripe_secret_key', 'stripe_webhook_secret',
     ];
 

@@ -17,7 +17,7 @@
         @forelse ($shops as $s)
             <tr>
                 <td>{{ $s->name }} @if ($s->is_default)<span class="text-xs text-brand-600 dark:text-brand-300">{{ __('(ডিফল্ট)') }}</span>@endif</td>
-                <td>{{ $s->upazila->label }}, {{ $s->upazila->district->label }}</td><td>{{ $s->phone }}</td>
+                <td>{{ $s->upazila?->label ?? "—" }}, {{ $s->upazila?->district?->label }}</td><td>{{ $s->phone }}</td>
                 <td>{{ $s->manager?->name ?? '—' }}</td><td>{{ $s->shopkeepers_count }}</td><td><x-status :value="$s->status" /></td>
                 <td class="whitespace-nowrap"><a href="{{ route('admin.shop-reports.show', $s) }}" class="btn btn-sm">{{ __('রিপোর্ট') }}</a> <a href="{{ route('admin.shops.edit', $s) }}" class="btn btn-sm">{{ __('এডিট') }}</a>
                     <form method="POST" action="{{ route('admin.shops.destroy', $s) }}" class="inline">@csrf @method('DELETE')<button class="btn btn-sm text-red-600" onclick="return confirm({{ Js::from(__('ডিলিট?')) }})">{{ __('ডিলিট') }}</button></form></td>

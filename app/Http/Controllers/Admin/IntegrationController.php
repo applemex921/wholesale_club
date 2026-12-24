@@ -326,6 +326,7 @@ class IntegrationController extends AdminController
                 'aamarpay' => $this->testAamarpay(),
                 'shurjopay' => $this->testShurjopay(),
                 'paystation' => $this->testPaystation(),
+                'eps' => $this->testEps(),
                 'stripe' => $this->testStripe(),
                 default => abort(404),
             };
@@ -435,5 +436,21 @@ class IntegrationController extends AdminController
         return $res->json('payment_url')
             ? [true, __('PayStation সংযোগ সফল।') . ($c['sandbox'] ? ' (Sandbox)' : '')]
             : [false, __('PayStation সংযোগ ব্যর্থ:') . ' ' . mb_substr((string) ($res->json('message') ?? $res->status()), 0, 200)];
+    }
+
+    /** v6.1 EPS: শুধু টোকেন নিয়ে দেখে (কোনো পেমেন্ট তৈরি হয় না) */
+    private function testEps(): array
+    {
+        $c = Gateway::eps();
+        if (! ($c['username'] && $c['password'] && $c['store_id'] && $c['hash_key'])) {
+            return [false, __('EPS এর User Name, Password, Store ID ও Hash Key — চারটিই দিন। Hash Key EPS থেকে চেয়ে নিতে হয়।')];
+        }
+        $res = (new \App\Services\Gateways\EpsGateway())->tokenResponse();
+        $token = $res->json('token') ?? $res->json('Token');
+
+        return $token
+            ? [true, __('EPS সংযোগ সফল।') . ($c['sandbox'] ? ' (Sandbox)' : '')]
+            : [false, __('EPS সংযোগ ব্যর্থ:') . ' ' . mb_substr((string) ($res->json('errorMessage') ?? $res->json('ErrorMessage') ?? $res->json('message') ?? $res->status()), 0, 200)
+                . ' — ' . __('User Name/Password আর Hash Key ঠিক আছে কিনা দেখুন।')];
     }
 }

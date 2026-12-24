@@ -46,6 +46,11 @@ class ShopkeeperController extends AdminController
     public function show(User $user)
     {
         $this->authorize('viewShopkeeper', $user);
+        // v6.1: পুরনো/অসম্পূর্ণ অ্যাকাউন্টে প্রোফাইল না থাকলে পেজ যেন এরর না দেয় — খালি প্রোফাইল বানিয়ে নেয়
+        if (! $user->profile()->exists()) {
+            $user->profile()->create(['business_name' => $user->name, 'owner_name' => $user->name, 'address' => '', 'upazila_id' => $user->upazila_id,
+                'district_id' => $user->district_id, 'verification_status' => $user->trashed() ? 'rejected' : 'approved', 'verified_at' => now()]);
+        }
         $user->load('profile.shop', 'profile.division', 'profile.district', 'profile.upazila', 'profile.verifier');
         $account = $this->credit->account($user);
         $plans = $user->installmentPlans()->with('order')->latest('id')->get();

@@ -176,6 +176,27 @@ class StorefrontTest extends TestCase
         $this->get('/cart')->assertOk()->assertSee('5,000.00');
     }
 
+    /** v6.1: চেকআউটে পূর্ণ ঠিকানা — জেলা, উপজেলা, এলাকা, বাসা নং, নোট; অর্ডার, অ্যাডমিন ও ইনভয়েসে দেখায় */
+    public function test_checkout_full_delivery_address(): void
+    {
+        $user = $this->shopkeeper('01911111111', $this->shop1);
+        $this->actingAs($user);
+        $this->post('/cart', ['product_id' => $this->rice->id, 'qty' => 1]);
+        $this->get('/checkout')->assertOk()->assertSee('name="district_id"', false)->assertSee('name="house_no"', false)->assertSee('name="address_note"', false);
+        app(WalletService::class)->credit($user, 3000, 'admin_adjust');
+        $up = Upazila::with('district')->where('district_id', '!=', $user->profile->upazila->district_id)->first() ?? Upazila::with('district')->find(1);
+        $other = Upazila::where('district_id', '!=', $up->district_id)->value('district_id');
+        // ভুল জোড়া (উপজেলা অন্য জেলার) → এরর
+        $this->checkout(['payment_type' => 'wallet', 'district_id' => $other, 'upazila_id' => $up->id])->assertSessionHasErrors('upazila_id');
+        $this->checkout(['payment_type' => 'wallet', 'district_id' => $up->district_id, 'upazila_id' => $up->id, 'house_no' => 'বাসা ১২', 'address_note' => 'মসজিদের পাশে'])->assertSessionHasNoErrors();
+        $order = Order::firstOrFail();
+        $this->assertSame('বাসা ১২, Bazar, ' . $up->name_bn . ', ' . $up->district->name_bn, $order->deliveryAddress());
+        $this->assertSame('মসজিদের পাশে', $order->addressNote());
+        $this->get(route('orders.show', $order))->assertOk()->assertSee('বাসা ১২')->assertSee('মসজিদের পাশে');
+        $admin = User::where('role', 'super_admin')->first() ?? User::create(['name' => 'SA', 'role' => 'super_admin', 'phone' => '01700000009', 'password' => 'x12345678', 'status' => 'active']);
+        $this->actingAs($admin)->get(route('admin.orders.show', $order))->assertOk()->assertSee('বাসা ১২')->assertSee($up->district->name_bn);
+    }
+
     /** Test case 4: ওয়ালেটে কম ব্যালেন্সে বাধা; যথেষ্ট হলে অর্ডার হয় */
     public function test_wallet_checkout(): void
     {

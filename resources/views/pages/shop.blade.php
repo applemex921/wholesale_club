@@ -14,7 +14,7 @@
 <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-3 sm:gap-4">
     @forelse ($products as $p)
         <a href="{{ route('public.product', [$p->id, \App\Http\Controllers\SeoController::slug($p->name)]) }}" class="card p-3! flex flex-col group hover:-translate-y-1 hover:shadow-xl transition">
-            <x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" class="mb-3" />
+            <x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" :size="$p->imgSize()" :fit="$p->img_fit" class="mb-3" />
             <div class="text-[11px] font-semibold uppercase tracking-wide text-brand-600/80">{{ $p->category?->name }}</div>
             <h2 class="font-bold text-sm leading-snug text-slate-900 dark:text-white line-clamp-2 min-h-[2.5em]">{{ $p->name }}</h2>
             @if ($prices)<div class="mt-1 text-brand-600 dark:text-brand-300 font-extrabold"><x-money :amount="$p->salePrice('customer')" /> <span class="text-xs text-slate-500 font-normal">/ {{ $p->unit }}</span></div>@endif

@@ -96,8 +96,11 @@ class CheckoutController extends Controller
         ];
         $eligibility = $approved ? $credit->eligibility($user) : ['ok' => false, 'reason' => __('অনুমোদনের পর চালু হবে'), 'code' => 'account'];
 
+        $user->loadMissing('profile.upazila.district');
         return view('shopkeeper.checkout', [
             'user' => $user,
+            // v6.1: ঠিকানার বিভাগ/জেলা/উপজেলা বাছাই (ইউজারের দেশ, না থাকলে সব)
+            'divisions' => \App\Models\Division::when($user->country_id, fn ($q) => $q->where('country_id', $user->country_id))->orderBy('name')->get(),
             'mode' => $mode,
             'lines' => $lines,
             'approved' => $approved,
@@ -173,12 +176,18 @@ class CheckoutController extends Controller
             throw new BusinessException(__('অনলাইন পেমেন্ট এখন চালু নেই। অন্য মেথড বাছাই করুন।'));
         }
 
+        // v6.1: ডেলিভারি ঠিকানা — জেলা, উপজেলা, এলাকা/পাড়া, বাসা নং, ঠিকানার নোট
+        $upazila = ! empty($data['upazila_id']) ? \App\Models\Upazila::with('district')->find($data['upazila_id']) : $user->profile?->upazila?->loadMissing('district');
         $extra = [
             'address' => [
                 'name' => $data['customer_name'],
                 'business_name' => $data['business_name'] ?? null ?: ($user->profile?->business_name ?: $user->name),
+                'house_no' => $data['house_no'] ?? null,
                 'address' => $data['address'],
-                'upazila' => $user->profile?->upazila?->name_bn,
+                'address_note' => $data['address_note'] ?? null,
+                'upazila_id' => $upazila?->id,
+                'upazila' => $upazila?->name_bn,
+                'district' => $upazila?->district?->name_bn,
                 'phone' => $data['contact_phone'],
                 'alt_phone' => $data['alt_phone'] ?? null,
             ],

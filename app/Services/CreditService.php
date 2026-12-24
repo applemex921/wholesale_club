@@ -109,6 +109,10 @@ class CreditService
         if ($account->status !== 'active') {
             return $fail('blocked', __('আপনার ক্রেডিট অ্যাকাউন্ট বন্ধ আছে (বকেয়া কিস্তি পরিশোধ করুন)।'));
         }
+        // v6.1 (Fahim): লিমিট যতক্ষণ বাকি, ততবার ক্রেডিটে কেনা যায়; পুরো লিমিট শেষ হলে অ্যাডমিন আরো না দেওয়া পর্যন্ত বন্ধ
+        if (Money::toPaisa($account->available()) <= 0) {
+            return $fail('used_up', __('আপনার :limit টাকার ক্রেডিট পুরোটা ব্যবহার হয়ে গেছে। অ্যাডমিন আরো ক্রেডিট দিলে (বা কিস্তি শোধ করলে) আবার কিনতে পারবেন।', ['limit' => Money::format($account->credit_limit)]));
+        }
         if (Setting::enabled('credit_single_open_purchase') && ($plan = $this->openPlan($user))) {
             return $fail('open', __('আগের ক্রেডিট কেনাকাটার (অর্ডার #:order) বকেয়া :amount টাকা সম্পূর্ণ পরিশোধ না হওয়া পর্যন্ত নতুন ক্রেডিট কেনা বন্ধ থাকবে।', ['order' => $plan->order?->order_no, 'amount' => Money::format($plan->remaining())]));
         }

@@ -17,7 +17,7 @@ class Product extends Model
     /** Phase 1: সব ডাটা বাংলাদেশের (countries.id = 1) */
     protected $attributes = ['country_id' => 1];
 
-    protected $fillable = ['country_id', 'category_id', 'name', 'sku', 'description', 'image', 'price', 'compare_price', 'discount_percent', 'unit', 'min_order_qty', 'qty_step', 'status', 'delivery_days_cash', 'delivery_days_credit', 'created_by', 'shop_id', 'cost_price', 'supplier_id', 'supplier_price', 'area_scope', 'audience', 'customer_price', 'shop_price'];
+    protected $fillable = ['country_id', 'category_id', 'name', 'sku', 'description', 'image', 'price', 'compare_price', 'discount_percent', 'unit', 'min_order_qty', 'qty_step', 'status', 'delivery_days_cash', 'delivery_days_credit', 'created_by', 'shop_id', 'cost_price', 'supplier_id', 'supplier_price', 'area_scope', 'audience', 'customer_price', 'shop_price', 'img_w', 'img_h', 'img_fit'];
 
     protected $casts = ['price' => 'decimal:2', 'compare_price' => 'decimal:2', 'discount_percent' => 'decimal:2', 'cost_price' => 'decimal:2', 'supplier_price' => 'decimal:2', 'customer_price' => 'decimal:2', 'shop_price' => 'decimal:2'];
 
@@ -47,6 +47,12 @@ class Product extends Model
     }
 
     /** সব ছবির URL (কার্ডে হোভার/সোয়াইপ স্লাইডের জন্য) */
+    /** v6.1: প্রোডাক্টের নিজস্ব ছবির মাপ [প্রস্থ, উচ্চতা] — দুটোই দেওয়া থাকলে; না থাকলে null (সাধারণ সেটিং চলবে) */
+    public function imgSize(): ?array
+    {
+        return $this->img_w && $this->img_h ? [(int) $this->img_w, (int) $this->img_h] : null;
+    }
+
     public function imageUrls(): array
     {
         $urls = $this->images->map->url()->all();

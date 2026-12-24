@@ -148,6 +148,30 @@ class GatewayCatalog
                 ],
                 'docs' => 'https://paystation.com.bd/documentation',
             ],
+            'eps' => [
+                'name' => 'EPS',
+                'title' => 'EPS (Easy Payment System)',
+                'logo' => 'images/pay/card.svg',
+                'color' => '#0f766e',
+                'desc' => __('বিকাশ, নগদ, রকেট, উপায়, সব কার্ড ও ব্যাংক — এক গেটওয়েতে (EPS)'),
+                'enabled' => 'eps_enabled',
+                'sandbox' => 'eps_sandbox',
+                'ready' => Gateway::epsReady(),
+                'fields' => [
+                    ['key' => 'eps_username', 'label' => 'User Name', 'max' => 150, 'placeholder' => 'merchant@example.com'],
+                    ['key' => 'eps_password', 'label' => 'Password', 'secret' => true, 'max' => 200],
+                    ['key' => 'eps_store_id', 'label' => 'Store ID', 'max' => 100, 'placeholder' => 'xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx'],
+                    ['key' => 'eps_hash_key', 'label' => 'Hash Key', 'secret' => true, 'max' => 300],
+                ],
+                'urls' => ['Success / Fail / Cancel URL' => url('/payment/eps') . '/{tran}/success|fail|cancel'],
+                'steps' => [
+                    __('EPS (eps.com.bd) থেকে মার্চেন্ট অ্যাকাউন্ট নিন। ওরা User Name, Password, Store ID আর Hash Key দেবে (স্যান্ডবক্সের জন্য আলাদা)।'),
+                    __('Hash Key ছাড়া EPS কাজ করে না — প্রতিটি রিকোয়েস্টের x-hash এই কী দিয়েই বানানো হয় (HMAC-SHA512)। EPS এর কাছে "Sandbox Hash Key" চেয়ে নিন।'),
+                    __('"স্যান্ডবক্স" টিক রেখে চারটি তথ্য বসিয়ে সেভ করুন, তারপর "সংযোগ পরীক্ষা" চাপুন। সফল হলে চেকআউট/ওয়ালেট/কিস্তিতে EPS দেখাবে।'),
+                    __('লাইভ তথ্য পেলে বসিয়ে "স্যান্ডবক্স" টিক তুলে দিন। প্রতিটি পেমেন্ট EPS এর সার্ভার থেকে যাচাই করে তবেই টাকা যোগ হয়।'),
+                ],
+                'docs' => 'https://eps.com.bd/eps-gateway',
+            ],
             'stripe' => [
                 'name' => 'Stripe',
                 'title' => __('আন্তর্জাতিক পেমেন্ট গেটওয়ে (Stripe)'),
@@ -177,7 +201,7 @@ class GatewayCatalog
     }
 
     /** চেকআউটে যে কী দিয়ে গেটওয়ে চেনা হয় (card_{id} বাদে) */
-    public const KEYS = ['bkash', 'nagad', 'sslcommerz', 'aamarpay', 'shurjopay', 'paystation', 'stripe'];
+    public const KEYS = ['bkash', 'nagad', 'sslcommerz', 'aamarpay', 'shurjopay', 'paystation', 'eps', 'stripe'];
 
     /**
      * প্রতিটি গেটওয়ের "দেখানো ও চার্জ" সেটিং (সেটিং কী: gw_{gateway}_{field}):
@@ -228,6 +252,7 @@ class GatewayCatalog
             'aamarpay' => 'aamarPay',
             'shurjopay' => 'shurjoPay',
             'paystation' => 'PayStation',
+            'eps' => 'EPS',
             'stripe' => 'Stripe',
             'manual' => __('ম্যানুয়াল / ক্যাশ'),
             'wallet' => __('ওয়ালেট'),

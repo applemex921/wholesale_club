@@ -63,6 +63,7 @@
                 <tr><th>দোকানের নাম</th><td>{{ $profile->business_name }}</td></tr>
                 <tr><th>মোবাইল</th><td>{{ BN::digits($user->phone) }}</td></tr>
                 <tr><th>ঠিকানা</th><td>{{ $profile->address }}, {{ $profile->upazila?->name_bn }}, {{ $profile->upazila?->district?->name_bn }}</td></tr>
+                @if ($order->deliveryAddress())<tr><th>ডেলিভারি ঠিকানা</th><td>{{ $order->deliveryAddress() }}@if ($order->addressNote()) ({{ $order->addressNote() }})@endif</td></tr>@endif
                 <tr><th>NID</th><td>{{ $profile->maskedNid() }}</td></tr>
             </table>
         </td>

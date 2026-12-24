@@ -16,6 +16,7 @@ use App\Services\Gateways\AamarpayGateway;
 use App\Services\Gateways\GatewayResult;
 use App\Services\Gateways\MpgsGateway;
 use App\Services\Gateways\NagadGateway;
+use App\Services\Gateways\EpsGateway;
 use App\Services\Gateways\PaystationGateway;
 use App\Services\Gateways\ShurjopayGateway;
 use App\Services\Gateways\StripeGateway;
@@ -82,6 +83,9 @@ class PaymentService
         }
         if (Gateway::paystationReady()) {
             $list['paystation'] = 'বিকাশ / নগদ / রকেট / উপায় / কার্ড (PayStation)';
+        }
+        if (Gateway::epsReady()) {
+            $list['eps'] = 'বিকাশ / নগদ / রকেট / উপায় / কার্ড (EPS)';
         }
         if (Gateway::stripeReady()) {
             $list['stripe'] = 'International Card (Stripe)';
@@ -156,6 +160,7 @@ class PaymentService
             $gateway === 'aamarpay' => (new AamarpayGateway())->start($payment, $user),
             $gateway === 'shurjopay' => (new ShurjopayGateway())->start($payment, $user),
             $gateway === 'paystation' => (new PaystationGateway())->start($payment, $user),
+            $gateway === 'eps' => (new EpsGateway())->start($payment, $user),
             $gateway === 'stripe' => (new StripeGateway())->start($payment, $user),
             default => $this->sslcSession($payment, $user, $purpose),
         };
@@ -225,6 +230,28 @@ class PaymentService
         // সার্ভার এখনো নিশ্চিত না, কিন্তু দোকানদার নিজে বাতিল করে ফিরে এসেছে → বাতিল (টাকা যোগ হয় না, তাই নিরাপদ)
         if ($result->status === 'pending' && ! $ipn && in_array(strtolower((string) ($data['status'] ?? '')), ['canceled', 'cancelled', 'cancel'], true)) {
             $result = new GatewayResult('cancelled', raw: $result->raw);
+        }
+
+        return $this->applyResult($payment, $result);
+    }
+
+    /** v6.1 EPS থেকে ফেরা (success / fail / cancel) — সবসময় EPS সার্ভারকে জিজ্ঞেস করে তবেই টাকা যোগ */
+    public function epsReturn(string $tranId, string $type, array $data = []): ?Payment
+    {
+        IpnLog::create(['gateway' => 'eps', 'tran_id' => $tranId ?: null, 'payload' => $data + ['source' => $type], 'ip' => request()->ip()]);
+        $payment = $tranId ? Payment::where('gateway', 'eps')->where('tran_id', $tranId)->first() : null;
+        if (! $payment || $payment->status === 'success' || ! Gateway::epsReady()) {
+            return $payment;
+        }
+        try {
+            $result = (new EpsGateway())->verify($payment->tran_id);
+        } catch (\Throwable $e) {
+            report($e);
+            $result = GatewayResult::pending();
+        }
+        // EPS এখনো নিশ্চিত না, কিন্তু নিজে বাতিল/ব্যর্থ হয়ে ফিরেছে → সেটাই (টাকা যোগ হয় না, তাই নিরাপদ)
+        if ($result->status === 'pending' && in_array($type, ['cancel', 'fail'], true)) {
+            $result = new GatewayResult($type === 'cancel' ? 'cancelled' : 'failed', raw: $result->raw);
         }
 
         return $this->applyResult($payment, $result);
@@ -527,7 +554,7 @@ class PaymentService
     public function reconcile(): array
     {
         $done = ['success' => 0, 'expired' => 0];
-        Payment::where('status', 'initiated')->whereIn('gateway', ['sslcommerz', 'bkash', 'nagad', 'aamarpay', 'shurjopay', 'paystation', 'card', 'stripe'])->where('created_at', '<', now()->subMinutes(15))
+        Payment::where('status', 'initiated')->whereIn('gateway', ['sslcommerz', 'bkash', 'nagad', 'aamarpay', 'shurjopay', 'paystation', 'eps', 'card', 'stripe'])->where('created_at', '<', now()->subMinutes(15))
             ->orderBy('id')->limit(100)->get()->each(function (Payment $p) use (&$done) {
                 try {
                     if ($p->gateway === 'sslcommerz' && Gateway::sslcReady()) {
@@ -552,6 +579,8 @@ class PaymentService
                         $this->applyResult($p, (new ShurjopayGateway())->verify($p->gateway_ref));
                     } elseif ($p->gateway === 'paystation' && Gateway::paystationReady()) {
                         $this->applyResult($p, (new PaystationGateway())->verify($p->tran_id));
+                    } elseif ($p->gateway === 'eps' && Gateway::epsReady()) {
+                        $this->applyResult($p, (new EpsGateway())->verify($p->tran_id));
                     } elseif ($p->gateway === 'stripe' && $p->gateway_ref && Gateway::stripeReady()) {
                         $this->applyResult($p, (new StripeGateway())->verify($p));
                     } elseif ($p->gateway === 'card' && $p->cardGateway && $p->val_id) {

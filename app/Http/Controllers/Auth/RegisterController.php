@@ -120,10 +120,10 @@ class RegisterController extends Controller
                 'district_id' => $data['district_id'],
                 'upazila_id' => $data['upazila_id'],
                 'shop_id' => $p['shop_id'],
-                // v6.1 (Fahim): সাধারণ কাস্টমার OTP দিলেই অনুমোদিত, কেনাকাটা করতে পারবে।
-                //   দোকানদার OTP দিলে অ্যাডমিন প্যানেলে "যাচাইয়ের অপেক্ষায়" যায়; অ্যাডমিন অনুমোদন দিলে "যাচাই হয়েছে"।
-                'verification_status' => $isCustomer ? 'approved' : 'pending',
-                'verified_at' => $isCustomer ? now() : null,
+                // v6.1 (Fahim, শেষ সিদ্ধান্ত): দোকানদার ও সাধারণ কাস্টমার — দুজনেই OTP সঠিক দিলেই অ্যাকাউন্ট অটো চালু,
+                //   সুপার অ্যাডমিনের অনুমোদন লাগে না। (ক্রেডিট/কিস্তির জন্য NID যাচাই আগের মতোই আলাদা)
+                'verification_status' => 'approved',
+                'verified_at' => now(),
                 'terms_accepted_at' => now(),
                 'terms_version' => Setting::get('terms_version'),
             ]);

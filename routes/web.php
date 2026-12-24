@@ -77,6 +77,7 @@ Route::middleware('throttle:30,1')->group(function () {
     Route::match(['get', 'post'], '/payment/aamarpay/{type}', [GatewayController::class, 'aamarpay'])->name('payment.aamarpay.return');
     Route::match(['get', 'post'], '/payment/shurjopay/{tran}', [GatewayController::class, 'shurjopay'])->name('payment.shurjopay.return');
     Route::match(['get', 'post'], '/payment/paystation/{tran}', [GatewayController::class, 'paystation'])->where('tran', '[A-Za-z0-9\-]+')->name('payment.paystation.return');
+    Route::match(['get', 'post'], '/payment/eps/{tran}/{type}', [GatewayController::class, 'eps'])->where(['tran' => '[A-Za-z0-9\-]+', 'type' => 'success|fail|cancel'])->name('payment.eps.return');
     Route::get('/payment/stripe/{tran}/return', [GatewayController::class, 'stripe'])->name('payment.stripe.return');
     Route::get('/payment/card/{tran}/return', [GatewayController::class, 'cardReturn'])->name('payment.card.return');
     Route::get('/payment/card/{tran}', [GatewayController::class, 'cardPay'])->middleware('auth')->name('payment.card.pay');
@@ -269,7 +270,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::get('/search', Admin\SearchController::class)->middleware('feature:mg.search')->name('search');
 
         Route::get('/shopkeepers', [Admin\ShopkeeperController::class, 'index'])->middleware('feature:mg.shopkeepers')->name('shopkeepers.index');
-        Route::get('/shopkeepers/{user}', [Admin\ShopkeeperController::class, 'show'])->middleware('feature:mg.shopkeepers')->name('shopkeepers.show');
+        Route::get('/shopkeepers/{user}', [Admin\ShopkeeperController::class, 'show'])->middleware('feature:mg.shopkeepers')->withTrashed()->name('shopkeepers.show'); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো লিংকও খোলে
         Route::middleware('feature:mg.shopkeepers,mg.shopkeeper_verify')->group(function () {
             Route::post('/shopkeepers/{user}/approve', [Admin\ShopkeeperController::class, 'approve'])->name('shopkeepers.approve');
             Route::post('/shopkeepers/{user}/reject', [Admin\ShopkeeperController::class, 'reject'])->name('shopkeepers.reject');
