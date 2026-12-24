@@ -42,6 +42,7 @@ class User extends Authenticatable
         return [
             'phone_verified_at' => 'datetime',
             'last_login_at' => 'datetime',
+            'app_seen_at' => 'datetime',
             'locked_until' => 'datetime',
             'password' => 'hashed',
             'wallet_balance' => 'decimal:2',
@@ -180,7 +181,7 @@ class User extends Authenticatable
     /** ফিল্ড অফিসারের ফিল্ড ম্যানেজার */
     public function supervisor()
     {
-        return $this->belongsTo(User::class, 'supervisor_id');
+        return $this->belongsTo(User::class, 'supervisor_id')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     /** ফিল্ড অফিসারকে দেওয়া যাচাইগুলো */

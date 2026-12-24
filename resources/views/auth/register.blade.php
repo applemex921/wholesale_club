@@ -113,14 +113,36 @@
             @error('address')<div class="err">{{ $message }}</div>@enderror
         </div>
 
+        {{-- v6.1: পাসওয়ার্ড বাছাই — পরে পাসওয়ার্ড বা OTP, দুইভাবেই লগইন --}}
+        @php $pwReq = \App\Models\Setting::enabled('register_password'); @endphp
+        <div class="grid sm:grid-cols-2 gap-4" x-data="{ show: false }">
+            <div>
+                <label class="label">{{ $pwReq ? __('পাসওয়ার্ড *') : __('পাসওয়ার্ড (ঐচ্ছিক)') }}</label>
+                <div class="relative">
+                    <input :type="show ? 'text' : 'password'" name="password" class="input pr-11!" minlength="6" autocomplete="new-password" @required($pwReq) placeholder="{{ __('কমপক্ষে ৬ অক্ষর') }}">
+                    <button type="button" class="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400" @click="show = !show" :aria-label="show ? 'hide' : 'show'"><x-icon name="eye" class="w-4 h-4" /></button>
+                </div>
+                @error('password')<div class="err">{{ $message }}</div>@enderror
+            </div>
+            <div>
+                <label class="label">{{ __('পাসওয়ার্ড আবার লিখুন') }}{{ $pwReq ? ' *' : '' }}</label>
+                <input :type="show ? 'text' : 'password'" name="password_confirmation" class="input" minlength="6" autocomplete="new-password" @required($pwReq)>
+            </div>
+            <p class="sm:col-span-2 -mt-2 text-xs text-slate-500">{{ __('পরে লগইনের সময় এই পাসওয়ার্ড দিয়ে, অথবা মোবাইলে OTP নিয়ে — যেভাবে সুবিধা ঢুকতে পারবেন।') }}</p>
+        </div>
+
         <label class="flex items-start gap-2 text-sm text-slate-600 dark:text-slate-300 rounded-xl bg-slate-50 dark:bg-white/[.04] p-3">
             <input type="checkbox" name="terms" value="1" class="check mt-0.5" @checked(old('terms', true))>
             <span>{{ __('আমি কোম্পানির নিয়ম ও শর্তাবলী মেনে চলব।') }} <a href="{{ route('terms') }}" target="_blank" class="font-semibold text-brand-600">{{ __('শর্তাবলী') }}</a> · <a href="{{ route('privacy') }}" target="_blank" class="font-semibold text-brand-600">{{ __('প্রাইভেসি') }}</a></span>
         </label>
         @error('terms')<div class="err">{{ $message }}</div>@enderror
 
-        <button class="btn-primary w-full py-3! text-base"><x-icon name="send" class="w-4 h-4" /> {{ __('OTP পাঠান') }}</button>
-        <p class="text-xs text-center text-slate-500">{{ __('মোবাইলে ৬ ডিজিটের OTP যাবে — বসালেই অ্যাকাউন্ট চালু ও লগইন।') }}</p>
+        @if (\App\Models\Setting::enabled('otp_register'))
+            <button class="btn-primary w-full py-3! text-base"><x-icon name="send" class="w-4 h-4" /> {{ __('OTP পাঠান') }}</button>
+            <p class="text-xs text-center text-slate-500">{{ __('মোবাইলে ৬ ডিজিটের OTP যাবে — বসালেই অ্যাকাউন্ট চালু ও লগইন।') }}</p>
+        @else
+            <button class="btn-primary w-full py-3! text-base"><x-icon name="user-plus" class="w-4 h-4" /> {{ __('অ্যাকাউন্ট খুলুন') }}</button>
+        @endif
     </form>
     @endif
 </div>

@@ -37,3 +37,6 @@ Schedule::command('manager:commission')->dailyAt('01:00')->withoutOverlapping();
 // ---------- v5.0 ----------
 // প্রতিদিন রাত ১:৩০: ডেলিভারি হওয়া সাপ্লাইয়ের টাকা সাপ্লায়ারের "ট্রান্সফার পেন্ডিং" (অ্যাডমিন পরিশোধ করলে Completed)
 Schedule::command('supplier:settle')->dailyAt('01:30')->withoutOverlapping();
+
+// v6.1: OTP না বসিয়ে ফেলে রাখা পুরনো রেজিস্ট্রেশন পরিষ্কার
+Schedule::command('wc:purge-unverified')->dailyAt('02:00')->withoutOverlapping();

@@ -31,6 +31,7 @@ class Order extends Model
         'delivery_otp_hash', 'delivery_otp_sent_at', 'delivery_otp_verified_at', 'delivery_override_reason',
         'delivery_charge', 'cashback_amount', 'expected_delivery_at', 'shipped_at', 'courier_name', 'tracking_no', 'client_key',
         'delivery_man_id', 'assigned_at', 'picked_up_at', 'delivery_note',
+        'is_fake', 'fake_reason', 'fake_marked_by', 'fake_marked_at', // v6.1
     ];
 
     protected $casts = [
@@ -43,6 +44,8 @@ class Order extends Model
         'consent_at' => 'datetime',
         'delivery_otp_sent_at' => 'datetime',
         'delivery_otp_verified_at' => 'datetime',
+        'is_fake' => 'boolean',
+        'fake_marked_at' => 'datetime',
         'address_snapshot' => 'array',
         'terms_accepted_at' => 'datetime',
         'placed_at' => 'datetime',
@@ -60,7 +63,7 @@ class Order extends Model
 
     public function shopkeeper()
     {
-        return $this->belongsTo(User::class, 'shopkeeper_id');
+        return $this->belongsTo(User::class, 'shopkeeper_id')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     public function shop()
@@ -98,7 +101,7 @@ class Order extends Model
     /** ডেলিভারি ম্যান */
     public function deliveryMan()
     {
-        return $this->belongsTo(User::class, 'delivery_man_id');
+        return $this->belongsTo(User::class, 'delivery_man_id')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     /** এই অর্ডারের জন্য সাপ্লায়ারদের কাছে যাওয়া সাপ্লাই অর্ডার */
@@ -171,7 +174,7 @@ class Order extends Model
 
     public function placedBy()
     {
-        return $this->belongsTo(User::class, 'placed_by');
+        return $this->belongsTo(User::class, 'placed_by')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     public function canTransitionTo(string $status): bool

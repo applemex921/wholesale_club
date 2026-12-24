@@ -16,7 +16,8 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen pb-24 lg:pb-0" x-data="{ menu: false }">
+<body class="min-h-screen pb-mnav" x-data="{ menu: false }">
+@include('partials.body-start')
 @use('App\Support\Features')
 @php
     $u = auth()->user();
@@ -152,6 +153,7 @@
         ['wallet.index', __('ওয়ালেট'), 'wallet', 'sk.wallet'],
     ], fn ($i) => ! $i[3] || Features::on($i[3])));
 @endphp
+@unless (View::hasSection('hide_mnav')) {{-- চেকআউটে নিচে নিজের "অর্ডার করুন" বার থাকে, তাই মেনু লুকানো --}}
 <nav class="m-nav lg:hidden" style="grid-template-columns: repeat({{ count($bottom) }}, minmax(0, 1fr))" aria-label="{{ __('মেনু') }}">
     @foreach ($bottom as [$route, $label, $icon])
         @php $on = request()->routeIs($route) || ($route !== 'dashboard' && request()->routeIs(\Illuminate\Support\Str::before($route, '.') . '.*')); @endphp
@@ -162,5 +164,6 @@
         @endif
     @endforeach
 </nav>
+@endunless
 </body>
 </html>

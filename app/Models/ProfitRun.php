@@ -18,6 +18,6 @@ class ProfitRun extends Model
 
     public function runner()
     {
-        return $this->belongsTo(User::class, 'run_by');
+        return $this->belongsTo(User::class, 'run_by')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 }

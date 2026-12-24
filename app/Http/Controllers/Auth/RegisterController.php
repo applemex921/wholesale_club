@@ -58,27 +58,68 @@ class RegisterController extends Controller
         }
         $shopId ??= \App\Models\Shop::where('status', 'active')->orderByDesc('is_default')->orderBy('id')->value('id');
 
-        $user = DB::transaction(function () use ($data, $shopId, $isCustomer) {
+        // v6.1: OTP সঠিক না বসানো পর্যন্ত অ্যাকাউন্ট তৈরি হয় না — তথ্য শুধু সেশনে থাকে।
+        //       তাই অসম্পূর্ণ রেজিস্ট্রেশন অ্যাডমিন প্যানেলে যায় না, আর একই নম্বরে যতবার খুশি আবার চেষ্টা করা যায়।
+        $pending = [
+            'data' => \Illuminate\Support\Arr::except($data, ['password', 'password_confirmation', 'terms']),
+            'password' => ! empty($data['password']) ? \Illuminate\Support\Facades\Hash::make($data['password']) : null,
+            'shop_id' => $shopId,
+            'locale' => app()->getLocale(),
+            'at' => now()->timestamp,
+        ];
+
+        // সুপার অ্যাডমিন রেজিস্ট্রেশনের OTP বন্ধ রাখলে সাথে সাথে অ্যাকাউন্ট + লগইন
+        if (! Setting::enabled('otp_register')) {
+            $user = $this->createAccount($pending);
+            $this->loginNew($request, $user);
+
+            return redirect()->route('dashboard')->with('success', __('স্বাগতম! আপনার অ্যাকাউন্ট চালু হয়েছে। এখনই কেনাকাটা শুরু করুন।'));
+        }
+        $request->session()->put(['pending_reg' => encrypt($pending), 'otp_phone' => $data['phone'], 'otp_purpose' => 'register']);
+        try {
+            $otp->send($data['phone'], 'register');
+        } catch (\App\Exceptions\BusinessException $e) {
+            // SMS যায়নি / ১ মিনিটের মধ্যে আবার চেয়েছে — OTP পেজে গিয়ে "আবার পাঠান" চাপতে পারবে
+            return redirect()->route('otp.show')->with('error', $e->getMessage());
+        }
+
+        return redirect()->route('otp.show')->with('success', __('মোবাইলে পাঠানো OTP বসান — তাহলেই আপনার অ্যাকাউন্ট খুলবে।'));
+    }
+
+    /** v6.1: OTP সঠিক হলে (বা OTP বন্ধ থাকলে) আসল অ্যাকাউন্ট তৈরি */
+    private function createAccount(array $p): User
+    {
+        $data = $p['data'];
+        $isCustomer = $data['account_type'] === Buyer::CUSTOMER;
+
+        $user = DB::transaction(function () use ($data, $p, $isCustomer) {
+            // আগের ভার্সনের অসম্পূর্ণ (OTP না বসানো) অ্যাকাউন্ট এই নম্বরে থাকলে আগে সেটা মুছে দেয়
+            app(\App\Services\AccountDeletionService::class)->purgeUnverified($data['phone']);
+            if (User::withTrashed()->where('phone', $data['phone'])->exists()) {
+                throw new \App\Exceptions\BusinessException(__('এই মোবাইল নম্বরে আগেই অ্যাকাউন্ট আছে। লগইন করুন।'));
+            }
             $user = User::create([
                 'country_id' => $data['country_id'],
-                'locale' => app()->getLocale(),
+                'locale' => $p['locale'] ?? app()->getLocale(),
                 'role' => User::ROLE_SHOPKEEPER,
                 'account_type' => $data['account_type'],
                 'name' => $data['name'],
                 'phone' => $data['phone'],
-                'password' => Str::random(40), // OTP দিয়ে লগইন; চাইলে পরে "পাসওয়ার্ড ভুলে গেছেন" দিয়ে পাসওয়ার্ড সেট করা যায়
+                // v6.1: রেজিস্ট্রেশনে বাছাই করা পাসওয়ার্ড (পাসওয়ার্ড বা OTP — দুইভাবেই লগইন); না দিলে শুধু OTP
+                'password' => $p['password'] ?: Str::random(40),
                 'status' => 'active',
                 'district_id' => $data['district_id'],
                 'upazila_id' => $data['upazila_id'],
             ]);
+            $user->forceFill(['phone_verified_at' => now(), 'last_login_at' => now()])->save();
             $user->profile()->create([
-                'business_name' => $isCustomer ? $data['name'] : ($data['business_name'] ?? null ?: $data['name']),
+                'business_name' => $isCustomer ? $data['name'] : (($data['business_name'] ?? null) ?: $data['name']),
                 'owner_name' => $data['name'],
                 'address' => $data['address'],
                 'division_id' => $data['division_id'],
                 'district_id' => $data['district_id'],
                 'upazila_id' => $data['upazila_id'],
-                'shop_id' => $shopId,
+                'shop_id' => $p['shop_id'],
                 // অ্যাকাউন্ট সাথে সাথে চালু (মেইন ব্যালেন্স/অনলাইনে কেনা যাবে); ক্রেডিট/কিস্তি শুধু NID + অ্যাডমিন অনুমোদনের পর
                 'verification_status' => 'approved',
                 'verified_at' => now(),
@@ -90,15 +131,20 @@ class RegisterController extends Controller
         });
 
         ActivityLogService::log($isCustomer ? 'customer.registered' : 'shopkeeper.registered', $user);
-        $request->session()->put(['otp_phone' => $user->phone, 'otp_purpose' => 'register']);
-        try {
-            $otp->send($user->phone, 'register', $user->id);
-        } catch (\App\Exceptions\BusinessException $e) {
-            // SMS যায়নি — OTP পেজে গিয়ে "আবার পাঠান" চাপতে পারবে
-            return redirect()->route('otp.show')->with('error', $e->getMessage());
-        }
+        \App\Support\Seo::event('CompleteRegistration', ['content_name' => $isCustomer ? 'customer' : 'shop', 'status' => true]);
 
-        return redirect()->route('otp.show')->with('success', __('রেজিস্ট্রেশন হয়েছে। মোবাইলে পাঠানো OTP দিয়ে লগইন করুন।'));
+        return $user;
+    }
+
+    private function loginNew(Request $request, User $user): void
+    {
+        \App\Models\LoginLog::record($user, $user->phone, 'shopkeeper', true);
+        Auth::login($user, true);
+        $request->session()->regenerate();
+        $request->session()->put('locale', $user->locale);
+        if (Setting::enabled('welcome_sms')) {
+            app(\App\Services\SmsService::class)->send($user->phone, \App\Support\SmsText::get('welcome', ['name' => $user->name]), 'welcome', $user->id);
+        }
     }
 
     // ---------- OTP যাচাই ----------
@@ -117,6 +163,23 @@ class RegisterController extends Controller
         $request->validate(['code' => ['required', 'digits:6']]);
         $phone = $request->session()->get('otp_phone');
         $purpose = $request->session()->get('otp_purpose') === 'login' ? 'login' : 'register';
+
+        // v6.1: নতুন রেজিস্ট্রেশন — OTP সঠিক হলে তবেই অ্যাকাউন্ট তৈরি
+        if ($purpose === 'register' && $request->session()->has('pending_reg')) {
+            $pending = rescue(fn () => decrypt($request->session()->get('pending_reg')), null, false);
+            if (! is_array($pending) || ($pending['data']['phone'] ?? null) !== $phone || $pending['at'] < now()->subHours(2)->timestamp) {
+                $request->session()->forget(['pending_reg', 'otp_phone', 'otp_purpose']);
+
+                return redirect()->route('register')->with('error', __('রেজিস্ট্রেশনের সময় শেষ হয়ে গেছে। আবার তথ্য দিয়ে OTP নিন।'));
+            }
+            $otp->verify($phone, 'register', $request->input('code')); // ভুল হলে লাল মেসেজ, অ্যাকাউন্ট তৈরি হয় না
+            $user = $this->createAccount($pending);
+            $request->session()->forget(['pending_reg', 'otp_phone', 'otp_purpose']);
+            $this->loginNew($request, $user);
+
+            return redirect()->route('dashboard')->with('success', __('স্বাগতম! আপনার অ্যাকাউন্ট চালু হয়েছে। এখনই কেনাকাটা শুরু করুন।'));
+        }
+
         $user = User::where('phone', $phone)->where('role', User::ROLE_SHOPKEEPER)->first();
         if (! $user) {
             return redirect()->route('login');

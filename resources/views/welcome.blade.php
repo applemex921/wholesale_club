@@ -13,7 +13,8 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen pb-24 sm:pb-0">
+<body class="min-h-screen pb-mnav sm:pb-0">
+@include('partials.body-start')
 @php
     $company = \App\Models\Setting::get('company_name');
     $hasApp = $app['enabled'] && ($app['apk'] || $app['playstore'] || $app['kit']); // যেটা সেট করা আছে শুধু সেটাই
@@ -40,6 +41,17 @@
         </div>
     </div>
 </header>
+
+{{-- v6.1: অ্যাডমিন/স্টাফ লগইন অবস্থায় দোকানদারের লগইন/রেজিস্ট্রেশনে গেলে — সরাসরি অ্যাডমিনে না পাঠিয়ে এখানে জানানো --}}
+@if (session('staff_notice') && auth()->check() && ! auth()->user()->isShopkeeper())
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 pt-4">
+        <div class="alert alert-info flex-wrap"><x-icon name="info" class="w-5 h-5 shrink-0" />
+            <div class="flex-1 min-w-0">{{ __('আপনি এখন :role হিসেবে লগইন আছেন (:name)। দোকানদার/কাস্টমার হিসেবে ঢুকতে আগে লগআউট করুন।', ['role' => auth()->user()->roleLabel(), 'name' => auth()->user()->name]) }}</div>
+            <div class="flex gap-2"><a href="{{ route(auth()->user()->homeRoute()) }}" class="btn btn-sm">{{ __('প্যানেলে যান') }}</a>
+                <form method="POST" action="{{ route('admin.logout') }}">@csrf<button class="btn-primary btn-sm">{{ __('লগআউট') }}</button></form></div>
+        </div>
+    </div>
+@endif
 
 {{-- ===== v6.0: ফোনের হিরো (অ্যাপের মতো) — বড় স্ক্রিনে আগের ব্যানার/হিরো ===== --}}
 <section class="sm:hidden px-4 pt-4">
@@ -253,14 +265,22 @@
     © {{ date('Y') }} {{ $company }} · v5.0 @if (\App\Models\Setting::get('company_phone')) · {{ \App\Models\Setting::get('company_phone') }}@endif
 </footer>
 
-{{-- v6.0: ফোনের নিচের ভাসমান বার (মাঝে + = যোগ দিন / কার্ট) --}}
+{{-- v6.0: ফোনের নিচের ভাসমান বার (মাঝে + = যোগ দিন / কার্ট)
+     v6.1: অ্যাডমিন/স্টাফ লগইন থাকলে বাটনগুলো আর লুকিয়ে অ্যাডমিন প্যানেলে নিয়ে যায় না — স্পষ্ট "প্যানেল" আর "লগআউট" --}}
 @php $me = auth()->user(); $sk = $me?->isShopkeeper(); @endphp
 <nav class="m-nav sm:hidden" style="grid-template-columns: repeat(5, minmax(0, 1fr))" aria-label="{{ __('মেনু') }}">
     <a href="{{ route('home') }}" class="on"><x-icon name="house" />{{ __('হোম') }}</a>
-    <a href="{{ $sk ? route('catalog') : route('login') }}"><x-icon name="store" />{{ __('শপ') }}</a>
-    <a href="{{ $me ? ($sk ? route('cart.index') : route($me->homeRoute())) : route('register') }}" aria-label="{{ $me ? __('কার্ট') : __('যোগ দিন') }}"><span class="bubble gold"><x-icon name="{{ $sk ? 'shopping-cart' : 'plus' }}" /></span></a>
+    @if ($me && ! $sk)
+        <a href="{{ \App\Models\Setting::enabled('seo_public_products') ? route('public.shop') : route('home') }}"><x-icon name="store" />{{ __('শপ') }}</a>
+        <a href="{{ route($me->homeRoute()) }}" aria-label="{{ __('প্যানেল') }}"><span class="bubble gold"><x-icon name="layout-dashboard" /></span></a>
+        <a href="{{ route($me->homeRoute()) }}"><x-icon name="shield-check" />{{ __('প্যানেল') }}</a>
+        <form method="POST" action="{{ route('admin.logout') }}" class="contents">@csrf<button class="flex flex-col items-center justify-center gap-0.5 h-16 text-[10.5px] leading-none font-bold text-slate-500 dark:text-slate-400"><x-icon name="log-out" class="w-[21px] h-[21px]" />{{ __('লগআউট') }}</button></form>
+    @else
+    <a href="{{ $sk ? route('catalog') : (\App\Models\Setting::enabled('seo_public_products') ? route('public.shop') : route('login')) }}"><x-icon name="store" />{{ __('শপ') }}</a>
+    <a href="{{ $me ? route('cart.index') : route('register') }}" aria-label="{{ $me ? __('কার্ট') : __('যোগ দিন') }}"><span class="bubble gold"><x-icon name="{{ $sk ? 'shopping-cart' : 'plus' }}" /></span></a>
     <a href="{{ $sk ? route('wallet.index') : route('login') }}"><x-icon name="wallet" />{{ __('ওয়ালেট') }}</a>
-    <a href="{{ $me ? ($sk ? route('profile') : route($me->homeRoute())) : route('login') }}"><x-icon name="user" />{{ $me ? __('প্রোফাইল') : __('লগইন') }}</a>
+    <a href="{{ $me ? route('profile') : route('login') }}"><x-icon name="user" />{{ $me ? __('প্রোফাইল') : __('লগইন') }}</a>
+    @endif
 </nav>
 </body>
 </html>

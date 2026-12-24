@@ -64,6 +64,8 @@ class AppController extends Controller
             'background_color' => $kit['background_color'] ?? '#0b1033',
             'theme_color' => $kit['theme_color'] ?? '#4f46e5',
             'lang' => app()->getLocale(),
+            // v6.1: Android Chrome এ "অ্যাপ আগে থেকে ইনস্টল আছে কি না" জানার জন্য (getInstalledRelatedApps)
+            'related_applications' => [['platform' => 'webapp', 'url' => route('app.manifest')]],
             'icons' => PwaKit::manifestIcons() ?? [
                 ['src' => asset('images/app-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
                 ['src' => asset('images/app-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
@@ -104,6 +106,17 @@ self.addEventListener('fetch', e => {
 JS;
 
         return response($js, 200, ['Content-Type' => 'application/javascript', 'Service-Worker-Allowed' => '/', 'Cache-Control' => 'no-cache']);
+    }
+
+    /** v6.1: ইনস্টল করা ওয়েব অ্যাপ (standalone) খুললে JS এটা ডাকে — এই ইউজারের "অ্যাপ আছে" চিহ্ন */
+    public function seen(\Illuminate\Http\Request $request)
+    {
+        $user = $request->user();
+        if ($user && (! $user->app_seen_at || $user->app_seen_at->lt(now()->subHours(6)))) {
+            $user->forceFill(['app_seen_at' => now()])->saveQuietly();
+        }
+
+        return response()->json(['ok' => true]);
     }
 
     public function terms()

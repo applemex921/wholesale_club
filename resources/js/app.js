@@ -27,6 +27,34 @@ window.setTheme = function (mode) {
  * ব্যবহার: <div x-data="locationPicker({division: 1, district: 2, upazila: 3, withShops: true, shop: 5})">
  * withShops: true দিলে উপজেলা বাছার পর ওই এলাকার শপের লিস্টও আনে (রেজিস্ট্রেশন ফর্ম)।
  */
+/**
+ * v6.1 ছবি ছোট করার সাহায্যকারী: ফোনের বড় ছবি / iPhone HEIC → ব্রাউজারেই নির্দিষ্ট মাপে JPEG/WebP।
+ * হোস্টিংয়ের আপলোড সীমা (২ MB ইত্যাদি) এর কারণে আর কোনো এরর আসে না।
+ */
+window.wcLoadImage = (file) => new Promise((ok, bad) => {
+    const u = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => { URL.revokeObjectURL(u); ok(img); };
+    img.onerror = (e) => { URL.revokeObjectURL(u); bad(e); };
+    img.src = u;
+});
+window.wcShrinkCanvas = async (file, max) => {
+    const img = await window.wcLoadImage(file);
+    const scale = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * scale)); c.height = Math.max(1, Math.round(img.height * scale));
+    const x = c.getContext('2d');
+    x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height);
+    x.drawImage(img, 0, 0, c.width, c.height);
+    return c;
+};
+window.wcShrink = async (file, max = 1600, type = 'image/jpeg', q = 0.86) => (await window.wcShrinkCanvas(file, max)).toDataURL(type, q);
+window.wcShrinkFile = async (file, max = 1600) => {
+    const c = await window.wcShrinkCanvas(file, max);
+    const blob = await new Promise((ok) => c.toBlob(ok, 'image/jpeg', 0.86));
+    return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
+};
+
 Alpine.data('locationPicker', (initial = {}) => ({
     division: initial.division || '',
     district: initial.district || '',
@@ -88,6 +116,19 @@ Alpine.data('cameraCapture', () => ({
         this.$refs.input.value = this.photo;
         this.stop();
     },
+    // v6.1: ফোনের ক্যামেরা/গ্যালারির ছবি → ব্রাউজারেই ছোট JPEG (iPhone এর HEIC ও বড় ছবিও চলে)
+    async fromFile(e) {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        this.error = '';
+        try {
+            this.photo = await window.wcShrink(f, 900, 'image/jpeg', 0.85);
+            this.$refs.input.value = this.photo;
+        } catch (err) {
+            this.error = 'ছবিটি পড়া যায়নি, অন্য ছবি দিন।';
+        }
+    },
     retake() {
         this.photo = '';
         this.$refs.input.value = '';
@@ -106,6 +147,42 @@ Alpine.data('cameraCapture', () => ({
 Alpine.data('signatureBox', () => ({
     pad: null,
     signed: false,
+    mode: 'draw',
+    preview: '',
+    error: '',
+    setMode(m) {
+        this.mode = m;
+        this.error = '';
+        this.$refs.input.value = m === 'draw' ? (this.signed ? this.pad.toDataURL('image/png') : '') : this.preview;
+    },
+    // v6.1: কাগজে করা সাইনের ছবি → সাদা ব্যাকগ্রাউন্ডে কালো কালি (ছায়া/কাগজের রং মুছে) PNG
+    async fromFile(e) {
+        const f = e.target.files && e.target.files[0];
+        e.target.value = '';
+        if (!f) return;
+        this.error = '';
+        try {
+            const img = await window.wcLoadImage(f);
+            const scale = Math.min(1, 900 / Math.max(img.width, img.height));
+            const c = document.createElement('canvas');
+            c.width = Math.round(img.width * scale); c.height = Math.round(img.height * scale);
+            const x = c.getContext('2d');
+            x.drawImage(img, 0, 0, c.width, c.height);
+            const d = x.getImageData(0, 0, c.width, c.height);
+            let sum = 0;
+            for (let k = 0; k < d.data.length; k += 4) sum += (d.data[k] + d.data[k + 1] + d.data[k + 2]) / 3;
+            const cut = sum / (d.data.length / 4) - 45; // কাগজের গড় উজ্জ্বলতার চেয়ে বেশ গাঢ় = কালি
+            for (let k = 0; k < d.data.length; k += 4) {
+                const ink = (d.data[k] + d.data[k + 1] + d.data[k + 2]) / 3 < cut;
+                d.data[k] = d.data[k + 1] = d.data[k + 2] = ink ? 20 : 255; d.data[k + 3] = 255;
+            }
+            x.putImageData(d, 0, 0);
+            this.preview = c.toDataURL('image/png');
+            this.$refs.input.value = this.preview;
+        } catch (err) {
+            this.error = 'ছবিটি পড়া যায়নি, অন্য ছবি দিন।';
+        }
+    },
     init() {
         const canvas = this.$refs.canvas;
         let lastWidth = 0;
@@ -118,12 +195,12 @@ Alpine.data('signatureBox', () => ({
             canvas.getContext('2d').scale(ratio, ratio);
             this.pad.clear();
             this.signed = false;
-            this.$refs.input.value = '';
+            if (this.mode === 'draw') this.$refs.input.value = '';
         };
         this.pad = new SignaturePad(canvas, { backgroundColor: 'rgb(255,255,255)' });
         this.pad.addEventListener('endStroke', () => {
             this.signed = !this.pad.isEmpty();
-            this.$refs.input.value = this.signed ? this.pad.toDataURL('image/png') : '';
+            if (this.mode === 'draw') this.$refs.input.value = this.signed ? this.pad.toDataURL('image/png') : '';
         });
         // ক্যানভাস লুকানো অবস্থা থেকে দেখা গেলে বা স্ক্রিনের সাইজ বদলালে ক্যানভাসের সাইজ ঠিক করা
         new ResizeObserver(resize).observe(canvas);
@@ -338,12 +415,33 @@ Alpine.data('getApp', (cfg = {}) => ({
     // ইনস্টল করা অ্যাপের ভেতরে বাটন দেখানোর দরকার নেই
     standalone: window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true,
     device: /android/i.test(navigator.userAgent) ? 'android' : (/iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) ? 'ios' : 'desktop'),
+    ask: null,
+    related: false,
     init() {
+        // v6.1: Android Chrome জানাতে পারে ওয়েব অ্যাপ আগে থেকেই ইনস্টল আছে কিনা
+        if (navigator.getInstalledRelatedApps) navigator.getInstalledRelatedApps().then((l) => { this.related = !!(l && l.length); }).catch(() => {});
         window.addEventListener('pwa-ready', () => { this.canInstall = true; });
         window.addEventListener('appinstalled', () => { this.done = true; this.help = false; this.waiting = false; });
         if (new URLSearchParams(location.search).get('install') === '1') this.open = true;
     },
-    reset() { this.help = this.done = this.waiting = this.installed = false; },
+    reset() { this.help = this.done = this.waiting = this.installed = false; this.ask = null; },
+    // আগে ইনস্টল করা ছিল? (এই ব্রাউজারে ইনস্টল/ডাউনলোড চিহ্ন, Chrome এর তথ্য, বা এই অ্যাকাউন্ট অ্যাপ থেকে ঢুকেছে)
+    wasInstalled() {
+        let ls = false;
+        try { ls = !!localStorage.getItem('wc-app-installed'); } catch (e) {}
+        return ls || this.related || !!cfg.seen;
+    },
+    mark(kind = 'web') { try { localStorage.setItem('wc-app-installed', kind); } catch (e) {} },
+    // v6.1: যেকোনো ডাউনলোড বাটন → আগে ইনস্টল থাকলে "আবার ডাউনলোড করতে চান?" জিজ্ঞেস, নাহলে সরাসরি
+    choose(key, force = false) {
+        if (!force && this.wasInstalled()) { this.reset(); this.ask = key; return false; }
+        this.ask = null;
+        if (key === 'apk' && cfg.apk) { this.mark('apk'); window.location.href = cfg.apk; setTimeout(() => (this.open = false), 800); return true; }
+        if (key === 'web') { this.installWeb(); return true; }
+        if (key === 'play' && cfg.play) { if (force) window.open(cfg.play, '_blank', 'noopener'); this.mark('apk'); setTimeout(() => (this.open = false), 300); return true; }
+        return true;
+    },
+    confirmAgain() { const k = this.ask; this.ask = null; this.choose(k, true); },
     // ব্রাউজারের Install বক্স। সুযোগটা এখনো না এলে (প্রথমবার সাইট খুললে কয়েক সেকেন্ড লাগে) ৪ সেকেন্ড পর্যন্ত অপেক্ষা
     async installWeb() {
         this.reset();
@@ -361,19 +459,25 @@ Alpine.data('getApp', (cfg = {}) => ({
                 await p.prompt();
                 const r = await p.userChoice;
                 window.__pwaPrompt = null; this.canInstall = false;
-                if (r && r.outcome === 'accepted') { this.done = true; try { localStorage.setItem('wc-app-installed', '1'); } catch (e) {} }
+                if (r && r.outcome === 'accepted') { this.done = true; this.mark('web'); }
                 return;
             } catch (e) { /* ব্রাউজার না দিলে নিচের ধাপগুলো */ }
         }
-        let was = false;
-        try { was = localStorage.getItem('wc-app-installed') === '1'; } catch (e) {}
-        if (was && this.device === 'desktop') { this.installed = true; return; }
         this.help = true; // ব্রাউজার নিজে ইনস্টল দিচ্ছে না → এই ডিভাইসের ধাপগুলো
     },
 }));
+// v6.1: ইনস্টল করা অ্যাপের ভেতরে (standalone) খুললে — এই ডিভাইস ও অ্যাকাউন্টে "অ্যাপ আছে" চিহ্ন
+if (window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true) {
+    try { localStorage.setItem('wc-app-installed', 'web'); } catch (e) {}
+    const t = document.querySelector('meta[name=csrf-token]');
+    if (t && document.querySelector('meta[name=wc-auth]') && !sessionStorage.getItem('wc-seen')) {
+        sessionStorage.setItem('wc-seen', '1');
+        fetch('/app/seen', { method: 'POST', headers: { 'X-CSRF-TOKEN': t.content, 'Accept': 'application/json' }, credentials: 'same-origin' }).catch(() => {});
+    }
+}
 // আগে ইনস্টল করা অ্যাপ আনইনস্টল করলে ব্রাউজার আবার সুযোগ দেয় → "ইনস্টল করা আছে" চিহ্ন মুছে ফেলা
-window.addEventListener('pwa-ready', () => { try { localStorage.removeItem('wc-app-installed'); } catch (e) {} });
-window.addEventListener('appinstalled', () => { try { localStorage.setItem('wc-app-installed', '1'); } catch (e) {} });
+window.addEventListener('pwa-ready', () => { try { if (localStorage.getItem('wc-app-installed') === 'web') localStorage.removeItem('wc-app-installed'); } catch (e) {} });
+window.addEventListener('appinstalled', () => { try { localStorage.setItem('wc-app-installed', 'web'); } catch (e) {} });
 // service worker সাথে সাথেই রেজিস্টার (load এর অপেক্ষা না করে) — যত আগে হবে তত আগে ব্রাউজার Install সুযোগ দেয়
 if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')) {
     navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(() => {});
@@ -386,9 +490,23 @@ if ('serviceWorker' in navigator && document.querySelector('link[rel=manifest]')
 Alpine.data('productImages', () => ({
     previews: [],
     drag: null,
-    pick(e) {
+    busy: false,
+    // v6.1: বাছাই করা ছবিগুলো ব্রাউজারেই ছোট করে (সর্বোচ্চ ১৬০০px JPEG) ফর্মে বসায় — যত বড় ছবিই হোক আপলোড হবে
+    async pick(e) {
+        const input = e.target;
         this.previews.forEach((u) => URL.revokeObjectURL(u));
-        this.previews = [...e.target.files].slice(0, 10).map((f) => URL.createObjectURL(f));
+        const files = [...input.files].slice(0, 20);
+        this.busy = true;
+        try {
+            if (window.DataTransfer) {
+                const dt = new DataTransfer();
+                for (const f of files) {
+                    try { dt.items.add(f.size > 900 * 1024 || !/jpe?g|png|webp/i.test(f.type) ? await window.wcShrinkFile(f, 1600) : f); } catch (err) { dt.items.add(f); }
+                }
+                input.files = dt.files;
+            }
+        } finally { this.busy = false; }
+        this.previews = [...input.files].map((f) => URL.createObjectURL(f));
     },
     drop(target) {
         if (!this.drag || this.drag === target) return;
@@ -400,28 +518,39 @@ Alpine.data('productImages', () => ({
 }));
 
 /**
- * দোকানদারের প্রোডাক্ট কার্ড: ডেস্কটপে মাউস নিলে ছবি একটার পর একটা স্লাইড হয়
- * (মাউস যেদিকে সরে সেই ছবি), মোবাইলে আঙুল দিয়ে সোয়াইপ।
+ * v6.1 প্রোডাক্টের ছবি (components/product-gallery.blade.php):
+ *   মাউস রাখলে বা আঙুল দিয়ে চেপে ধরলে ছবি একটার পর একটা অটো স্লাইড; সরালে প্রথম ছবিতে ফেরে।
+ *   ফোনে (মাউস নেই) কার্ড স্ক্রিনের মাঝখানে এলে নিজে নিজে স্লাইড হয়; সোয়াইপেও বদলায়।
  */
-Alpine.data('productGallery', (count) => ({
+Alpine.data('productGallery', (count, auto = true, speed = 1.2) => ({
     i: 0,
     n: count,
     t: null,
     sx: null,
-    enter() { if (this.n > 1) { this.t = setInterval(() => (this.i = (this.i + 1) % this.n), 1100); } },
-    leave() { clearInterval(this.t); this.i = 0; },
-    move(e) {
-        if (this.n < 2) return;
-        clearInterval(this.t);
-        const r = e.currentTarget.getBoundingClientRect();
-        this.i = Math.min(this.n - 1, Math.max(0, Math.floor(((e.clientX - r.left) / r.width) * this.n)));
+    io: null,
+    init() {
+        if (this.n < 2 || !auto) return;
+        const touchOnly = window.matchMedia('(hover: none)').matches;
+        if (touchOnly && 'IntersectionObserver' in window) {
+            this.io = new IntersectionObserver(([e]) => (e.isIntersecting ? this.play() : this.stop(true)), { threshold: 0.75 });
+            this.io.observe(this.$el);
+        }
     },
-    ts(e) { this.sx = e.touches[0].clientX; },
+    destroy() { this.stop(); if (this.io) this.io.disconnect(); },
+    play() {
+        if (this.n < 2 || !auto || this.t) return;
+        this.t = setInterval(() => (this.i = (this.i + 1) % this.n), speed * 1000);
+    },
+    stop(reset = false) { clearInterval(this.t); this.t = null; if (reset) this.i = 0; },
+    go(k) { this.stop(); this.i = k; },
+    enter() { if (this.n > 1) { this.i = (this.i + 1) % this.n; this.play(); } },
+    leave() { this.stop(true); },
+    ts(e) { this.sx = e.touches[0].clientX; this.play(); },
     te(e) {
         if (this.sx === null || this.n < 2) return;
-        const d = e.changedTouches[0].clientX - this.sx;
-        if (Math.abs(d) > 30) this.i = (this.i + (d < 0 ? 1 : this.n - 1)) % this.n;
-        else if (Math.abs(d) < 8) this.i = (this.i + 1) % this.n;
+        const t = e.changedTouches && e.changedTouches[0];
+        const d = t ? t.clientX - this.sx : 0;
+        if (Math.abs(d) > 30) { this.stop(); this.i = (this.i + (d < 0 ? 1 : this.n - 1)) % this.n; }
         this.sx = null;
     },
 }));
@@ -495,4 +624,42 @@ Alpine.start();
     el.addEventListener('scroll', save, { passive: true });
     el.addEventListener('click', (e) => { if (e.target.closest('a')) { restoring = false; save(); } });
     window.addEventListener('pagehide', () => { if (!restoring) save(); });
+})();
+
+
+/**
+ * v6.1: 419 এরর ঠেকানো — পেজ অনেকক্ষণ খোলা থাকলে, Back চেপে ফিরলে বা অন্য ট্যাবে লগইন/লগআউট হলে
+ * ফর্ম জমা দেওয়ার ঠিক আগে নতুন নিরাপত্তা টোকেন (CSRF) এনে বসায়।
+ */
+(() => {
+    let born = Date.now();
+    const STALE = 8 * 60 * 1000;
+    async function refreshToken() {
+        try {
+            const r = await fetch('/csrf-token', { credentials: 'same-origin', headers: { Accept: 'application/json' }, cache: 'no-store' });
+            const j = await r.json();
+            if (j && j.token) {
+                document.querySelectorAll('input[name=_token]').forEach((i) => { i.value = j.token; });
+                const m = document.querySelector('meta[name=csrf-token]');
+                if (m) m.content = j.token;
+                born = Date.now();
+                return true;
+            }
+        } catch (e) { /* নেট না থাকলে আগের টোকেনেই চেষ্টা */ }
+        return false;
+    }
+    window.wcRefreshToken = refreshToken;
+    window.addEventListener('pageshow', (e) => { if (e.persisted) refreshToken(); });
+    document.addEventListener('visibilitychange', () => { if (!document.hidden && Date.now() - born > STALE) refreshToken(); });
+    document.addEventListener('submit', async (e) => {
+        const f = e.target;
+        if (!(f instanceof HTMLFormElement) || (f.getAttribute('method') || '').toLowerCase() !== 'post' || f.dataset.tokenOk === '1') return;
+        if (Date.now() - born < STALE || !f.querySelector('input[name=_token]')) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        await refreshToken();
+        f.dataset.tokenOk = '1';
+        if (f.requestSubmit) f.requestSubmit(e.submitter && e.submitter.form === f ? e.submitter : undefined); else f.submit();
+        setTimeout(() => { delete f.dataset.tokenOk; }, 3000);
+    }, true);
 })();

@@ -111,6 +111,17 @@ class ShopkeeperController extends AdminController
             return back()->with('error', __('আগে দোকানদারকে approve করুন।'));
         }
         $this->credit->setLimit($user, $data['credit_limit'], $data['note'] ?? null);
+        // v6.1: "এখনই চালু করুন" — অ্যাডমিনের অনুমতিতে NID/ফিল্ড যাচাই সম্পন্ন ধরা হয়, ব্লক থাকলে খুলে দেয়
+        if ($request->boolean('activate_now') && (float) $data['credit_limit'] > 0) {
+            $user->profile->forceFill([
+                'nid_verified_at' => $user->profile->nid_verified_at ?? now(),
+                'credit_verified_at' => $user->profile->credit_verified_at ?? now(),
+            ])->save();
+            if ($this->credit->account($user)->status !== 'active') {
+                $this->credit->unblock($user, true);
+            }
+            ActivityLogService::log('credit.activated_by_admin', $user, [], ['limit' => $data['credit_limit']]);
+        }
 
         return back()->with('success', __('ক্রেডিট লিমিট আপডেট হয়েছে।'));
     }
@@ -142,5 +153,21 @@ class ShopkeeperController extends AdminController
         ActivityLogService::log('shopkeeper.shop_assigned', $user->profile, ['shop_id' => $old], $data);
 
         return back()->with('success', __('শপ অ্যাসাইন করা হয়েছে।'));
+    }
+
+    /** v6.1: সুপার অ্যাডমিন দোকানদার/কাস্টমারের অ্যাকাউন্ট পুরোপুরি ডিলিট করেন; একই নম্বরে আবার রেজিস্ট্রেশন করা যায় */
+    public function destroy(Request $request, User $user, \App\Services\AccountDeletionService $svc)
+    {
+        abort_unless($user->isShopkeeper(), 404);
+        $request->validate(['confirm_phone' => ['required', 'string']], ['confirm_phone.required' => __('নিশ্চিত করতে মোবাইল নম্বরটা লিখুন।')]);
+        if (\App\Support\Phone::normalize($request->input('confirm_phone')) !== $user->phone) {
+            return back()->withErrors(['confirm_phone' => __('মোবাইল নম্বর মেলেনি — ডিলিট হয়নি।')]);
+        }
+        $name = $user->name;
+        $mode = $svc->delete($user, $request->user(), $request->boolean('forfeit'));
+
+        return redirect()->route('admin.shopkeepers.index')->with('success', $mode === 'erased'
+            ? __(':name এর অ্যাকাউন্ট পুরোপুরি মুছে ফেলা হয়েছে। এই নম্বরে আবার নতুন করে রেজিস্ট্রেশন করা যাবে।', ['name' => $name])
+            : __(':name এর অ্যাকাউন্ট ডিলিট হয়েছে। আগের অর্ডার ও পেমেন্টের হিসাব রিপোর্টে থাকবে। এই নম্বরে আবার নতুন করে রেজিস্ট্রেশন করা যাবে।', ['name' => $name]));
     }
 }

@@ -38,7 +38,7 @@ class PaystationGatewayTest extends TestCase
         config(['app.locale' => 'bn']);
         $this->seed([CountrySeeder::class, LocationSeeder::class, SettingSeeder::class]);
         $this->admin = User::create(['name' => 'Admin', 'phone' => '01700000000', 'password' => 'admin12345', 'role' => 'super_admin', 'status' => 'active']);
-        foreach (['paystation_enabled' => '1', 'paystation_sandbox' => '1', 'paystation_merchant_id' => '104-1653730183', 'paystation_password' => 'gamecoderstorepass', 'sslc_enabled' => '0'] as $k => $v) {
+        foreach (['paystation_enabled' => '1', 'paystation_sandbox' => '1', 'paystation_merchant_id' => '104-0000000000', 'paystation_password' => 'sandbox-test-pass', 'sslc_enabled' => '0'] as $k => $v) {
             Setting::set($k, $v);
         }
         Http::fake([
@@ -71,7 +71,7 @@ class PaystationGatewayTest extends TestCase
         Http::assertSent(fn ($req) => str_ends_with($req->url(), '/initiate-payment')
             && collect($req->data())->firstWhere('name', 'invoice_number')['contents'] === $p->tran_id
             && collect($req->data())->firstWhere('name', 'payment_amount')['contents'] === '500'
-            && collect($req->data())->firstWhere('name', 'merchantId')['contents'] === '104-1653730183'
+            && collect($req->data())->firstWhere('name', 'merchantId')['contents'] === '104-0000000000'
             && str_contains(collect($req->data())->firstWhere('name', 'callback_url')['contents'], '/payment/paystation/' . $p->tran_id));
 
         // ব্রাউজার ফেরত আসে (CSRF ছাড়া GET/POST দুটোই চলে)
@@ -79,7 +79,7 @@ class PaystationGatewayTest extends TestCase
         $this->assertSame('success', $p->fresh()->status);
         $this->assertSame('PS123', $p->fresh()->receipt_no);
         $this->assertSame(0, Money::cmp($user->fresh()->wallet_balance, 500));
-        Http::assertSent(fn ($req) => str_ends_with($req->url(), '/transaction-status') && $req->hasHeader('merchantId', '104-1653730183'));
+        Http::assertSent(fn ($req) => str_ends_with($req->url(), '/transaction-status') && $req->hasHeader('merchantId', '104-0000000000'));
 
         // আবার ফিরলে বা IPN এলে দ্বিগুণ যোগ হয় না
         $this->postJson('/payment/paystation-ipn', ['invoice_number' => $p->tran_id, 'trx_status' => 'Success', 'trx_id' => 'PS123', 'trx_amount' => '500'])->assertOk();
@@ -137,7 +137,7 @@ class PaystationGatewayTest extends TestCase
         $this->actingAs($this->admin)->get('/admin/setup/payments')->assertOk()->assertSee('PayStation')
             ->assertSee(route('payment.paystation.ipn'));
         $this->post(route('admin.integrations.test', 'paystation'))->assertSessionHas('success');
-        $this->assertNotSame('gamecoderstorepass', \DB::table('settings')->where('key', 'paystation_password')->value('value')); // এনক্রিপ্ট করা
+        $this->assertNotSame('sandbox-test-pass', \DB::table('settings')->where('key', 'paystation_password')->value('value')); // এনক্রিপ্ট করা
 
         $this->initFail = true;
         $this->post(route('admin.integrations.test', 'paystation'))->assertSessionHas('error');

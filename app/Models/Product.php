@@ -17,9 +17,9 @@ class Product extends Model
     /** Phase 1: সব ডাটা বাংলাদেশের (countries.id = 1) */
     protected $attributes = ['country_id' => 1];
 
-    protected $fillable = ['country_id', 'category_id', 'name', 'sku', 'description', 'image', 'price', 'compare_price', 'discount_percent', 'unit', 'min_order_qty', 'qty_step', 'status', 'delivery_days_cash', 'delivery_days_credit', 'created_by', 'shop_id', 'cost_price', 'supplier_id', 'supplier_price', 'area_scope', 'audience', 'customer_price'];
+    protected $fillable = ['country_id', 'category_id', 'name', 'sku', 'description', 'image', 'price', 'compare_price', 'discount_percent', 'unit', 'min_order_qty', 'qty_step', 'status', 'delivery_days_cash', 'delivery_days_credit', 'created_by', 'shop_id', 'cost_price', 'supplier_id', 'supplier_price', 'area_scope', 'audience', 'customer_price', 'shop_price'];
 
-    protected $casts = ['price' => 'decimal:2', 'compare_price' => 'decimal:2', 'discount_percent' => 'decimal:2', 'cost_price' => 'decimal:2', 'supplier_price' => 'decimal:2', 'customer_price' => 'decimal:2'];
+    protected $casts = ['price' => 'decimal:2', 'compare_price' => 'decimal:2', 'discount_percent' => 'decimal:2', 'cost_price' => 'decimal:2', 'supplier_price' => 'decimal:2', 'customer_price' => 'decimal:2', 'shop_price' => 'decimal:2'];
 
     public function category()
     {
@@ -76,12 +76,18 @@ class Product extends Model
         return in_array($this->audience ?: 'all', ['all', $type ?? \App\Support\Buyer::type()], true);
     }
 
-    /** ছাড়ের আগের দাম: সাধারণ কাস্টমারের আলাদা দাম থাকলে সেটা, নাহলে দোকানদারের দাম */
+    /**
+     * ছাড়ের আগের দাম (v6.1 তিন দাম):
+     *   price          = সবার দাম (দোকানদার/কাস্টমারের আলাদা দাম না দিলে এটাই)
+     *   shop_price     = দোকানদারের দাম (ফাঁকা = সবার দাম)
+     *   customer_price = সাধারণ কাস্টমারের দাম (ফাঁকা = সবার দাম)
+     */
     public function basePrice(?string $type = null): string
     {
         $type ??= \App\Support\Buyer::type();
-        if ($type === \App\Support\Buyer::CUSTOMER && $this->customer_price !== null && (float) $this->customer_price > 0) {
-            return (string) $this->customer_price;
+        $own = $type === \App\Support\Buyer::CUSTOMER ? $this->customer_price : $this->shop_price;
+        if ($own !== null && (float) $own > 0) {
+            return (string) $own;
         }
 
         return (string) $this->price;
@@ -127,7 +133,7 @@ class Product extends Model
     /** কে প্রোডাক্টটা যোগ করেছে (শপ ম্যানেজার হলে শুধু সে-ই এডিট করতে পারে) */
     public function creator()
     {
-        return $this->belongsTo(User::class, 'created_by');
+        return $this->belongsTo(User::class, 'created_by')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     /** কোন সাপ্লায়ার মালটা দেয় (অর্ডার হলে সাপ্লাই অর্ডার তার কাছে যায়) */

@@ -28,7 +28,7 @@ class Payment extends Model
 
     public function user()
     {
-        return $this->belongsTo(User::class);
+        return $this->belongsTo(User::class)->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     public function plan()
@@ -43,7 +43,7 @@ class Payment extends Model
 
     public function collector()
     {
-        return $this->belongsTo(User::class, 'collected_by');
+        return $this->belongsTo(User::class, 'collected_by')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 
     public function method()
@@ -58,6 +58,6 @@ class Payment extends Model
 
     public function reversalRequester()
     {
-        return $this->belongsTo(User::class, 'reversal_requested_by');
+        return $this->belongsTo(User::class, 'reversal_requested_by')->withTrashed(); // v6.1: মুছে ফেলা অ্যাকাউন্টের পুরনো হিসাবেও নাম দেখায়
     }
 }

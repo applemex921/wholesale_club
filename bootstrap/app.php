@@ -21,7 +21,10 @@ return Application::configure(basePath: dirname(__DIR__))
         ]);
 
         // প্রতিটা পেজে ভাষা (bn/en/hi) সেট করা — app/Http/Middleware/SetLocale.php
-        $middleware->web(append: [\App\Http\Middleware\SetLocale::class, \App\Http\Middleware\SessionTimeout::class, \App\Http\Middleware\DetectAppShell::class, \App\Http\Middleware\SetBuyerType::class]);
+        $middleware->web(append: [\App\Http\Middleware\SetLocale::class, \App\Http\Middleware\SessionTimeout::class, \App\Http\Middleware\DetectAppShell::class, \App\Http\Middleware\SetBuyerType::class,
+            \App\Http\Middleware\OtpGate::class, \App\Http\Middleware\TrackVisit::class]); // v6.1
+        // v6.1: পুরনো লিংক রিডাইরেক্ট — রুট না মিললেও (404 এর আগেই) কাজ করবে, তাই গ্লোবাল
+        $middleware->append(\App\Http\Middleware\SeoRedirects::class);
         // 'locale' কুকি এনক্রিপ্ট ছাড়া (লগইনের আগে ভাষা মনে রাখতে)
         $middleware->encryptCookies(except: ['locale']);
 
@@ -47,11 +50,46 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->redirectGuestsTo(fn ($request) => $request->is('admin*') ? route('admin.login') : route('login'));
 
         // লগইন করা অবস্থায় লগইন/রেজিস্ট্রেশন পেজে গেলে নিজের ড্যাশবোর্ডে পাঠাবে
-        $middleware->redirectUsersTo(fn ($request) => $request->user()?->isShopkeeper() ? route('dashboard') : route('admin.dashboard'));
+        // v6.1: অ্যাডমিন/স্টাফ লগইন অবস্থায় দোকানদারের লগইন/রেজিস্ট্রেশন খুললে চুপচাপ অ্যাডমিন প্যানেলে না পাঠিয়ে হোমে জানানো হয়
+        $middleware->redirectUsersTo(function ($request) {
+            $user = $request->user();
+            if ($user?->isShopkeeper()) {
+                return route('dashboard');
+            }
+            if ($user && ! $request->is('admin*')) {
+                session()->flash('staff_notice', 1);
+
+                return route('home');
+            }
+
+            return $user ? route($user->homeRoute()) : route('home');
+        });
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         // বিজনেস রুল ভাঙা কোনো বাগ না, তাই লগ ফাইলে error হিসেবে লেখা হবে না
         $exceptions->dontReport(BusinessException::class);
+
+        // v6.0: ডাটাবেজ কানেক্ট না হলে / migrate না করলে — সাদা এরর পেজের বদলে বাংলায় কী করতে হবে (App\Support\DbHelp)
+        $exceptions->render(function (\Throwable $e, $request) {
+            return \App\Support\DbHelp::response($e, $request);
+        });
+
+        // v6.1: 419 (পেজ অনেকক্ষণ খোলা ছিল / অন্য ট্যাবে লগইন-লগআউট হয়েছে) — এরর পেজের বদলে আগের পেজে ফিরে নতুন টোকেনসহ আবার চেষ্টা করতে বলে
+        $exceptions->render(function (\Symfony\Component\HttpKernel\Exception\HttpException $e, $request) {
+            if ($e->getStatusCode() !== 419) {
+                return null;
+            }
+            if ($request->expectsJson()) {
+                return response()->json(['message' => __('পেজের মেয়াদ শেষ হয়েছিল। আবার চেষ্টা করুন।'), 'token' => csrf_token()], 419);
+            }
+            $back = url()->previous();
+            if (! $back || $back === $request->fullUrl() || ! str_starts_with($back, $request->getSchemeAndHttpHost())) {
+                $back = $request->is('admin*') ? route('admin.login') : ($request->user() ? route($request->user()->homeRoute()) : route('login'));
+            }
+
+            return redirect()->to($back)->withInput($request->except(['password', 'password_confirmation', '_token', 'code', 'photo_data', 'signature_data']))
+                ->with('error', __('পেজটা অনেকক্ষণ খোলা ছিল, তাই নিরাপত্তার জন্য আবার চাপতে হবে। এখন আবার চেষ্টা করুন।'));
+        });
 
         // বিজনেস রুল ভাঙলে আগের পেজে ফেরত গিয়ে লাল মেসেজ দেখাবে
         $exceptions->render(function (BusinessException $e, $request) {

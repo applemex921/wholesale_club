@@ -64,8 +64,10 @@ class ProductController extends AdminController
                 if ($shopId && $me->isZonalManager() && ! in_array($shopId, \App\Support\Zone::shopIds($me->district_id), true)) {
                     $shopId = null; // জোনাল ম্যানেজার শুধু নিজের জেলার শপে স্টক দিতে পারে
                 }
-                if ($shopId) {
-                    $stock->stockIn($shopId, $product->id, (int) $request->input('initial_qty'), 'নতুন প্রোডাক্ট: প্রথম স্টক', [
+                // v6.1: "সব শপে" টিক দিলে প্রতিটা শপে একই পরিমাণ (সারা বাংলাদেশের প্রোডাক্ট সব জায়গায় কেনা যায়)
+                $shopIds = $request->boolean('stock_all_shops') ? $this->stockShops()->pluck('id')->all() : array_filter([$shopId]);
+                foreach ($shopIds as $sid) {
+                    $stock->stockIn((int) $sid, $product->id, (int) $request->input('initial_qty'), 'নতুন প্রোডাক্ট: প্রথম স্টক', [
                         'unit_cost' => $request->input('cost_price'), 'supplier' => $request->input('supplier'), 'invoice_no' => $request->input('invoice_no'),
                     ]);
                 }
@@ -93,6 +95,12 @@ class ProductController extends AdminController
         $data = $this->fields($request);
         $old = $product->only(array_keys($data));
         $product->update($data);
+        // v6.1: এডিট পেজ থেকে সব শপে একসাথে স্টক যোগ
+        if ($request->filled('add_qty_all')) {
+            foreach ($this->stockShops() as $sh) {
+                app(\App\Services\StockService::class)->stockIn($sh->id, $product->id, (int) $request->input('add_qty_all'), 'সব শপে স্টক যোগ', ['unit_cost' => $product->cost_price]);
+            }
+        }
         $this->syncImages($request, $product);
         $product->syncAreasFrom($request, $this->forcedDistrict());
         ActivityLogService::log('product.updated', $product, $old, $data);
@@ -162,7 +170,7 @@ class ProductController extends AdminController
 
     private function fields(ProductRequest $request): array
     {
-        $data = $request->safe()->except(['images', 'remove_images', 'image_order', 'initial_qty', 'initial_shop_id', 'supplier', 'invoice_no', 'area_scope', 'area_districts', 'area_upazilas', 'area_shops']);
+        $data = $request->safe()->except(['images', 'remove_images', 'image_order', 'initial_qty', 'initial_shop_id', 'supplier', 'invoice_no', 'stock_all_shops', 'add_qty_all', 'area_scope', 'area_districts', 'area_upazilas', 'area_shops']);
         if ($request->has('supplier_id')) {
             $data['supplier_id'] = $request->filled('supplier_id') ? (int) $request->input('supplier_id') : null;
             $data['supplier_price'] = $request->filled('supplier_price') ? $request->input('supplier_price') : null;
@@ -175,6 +183,13 @@ class ProductController extends AdminController
         $data['discount_percent'] = (float) ($data['discount_percent'] ?? 0);
         $data['audience'] = in_array($data['audience'] ?? 'all', Product::AUDIENCES, true) ? ($data['audience'] ?? 'all') : 'all';
         $data['customer_price'] = isset($data['customer_price']) && $data['customer_price'] !== '' && (float) $data['customer_price'] > 0 ? $data['customer_price'] : null;
+        $data['shop_price'] = isset($data['shop_price']) && $data['shop_price'] !== '' && (float) $data['shop_price'] > 0 ? $data['shop_price'] : null;
+        if ($data['audience'] === 'shop') {
+            $data['customer_price'] = null; // শুধু দোকানদারের প্রোডাক্টে কাস্টমারের দাম লাগে না
+        }
+        if ($data['audience'] === 'customer') {
+            $data['shop_price'] = null;
+        }
         $data['min_order_qty'] = (int) ($data['min_order_qty'] ?? 1) ?: 1;
         $data['qty_step'] = (int) ($data['qty_step'] ?? 1) ?: 1;
         foreach (['delivery_days_cash', 'delivery_days_credit'] as $k) {
@@ -209,7 +224,7 @@ class ProductController extends AdminController
     {
         $path = 'products/' . Str::uuid() . '.webp';
         $image = Image::read($file->getRealPath())
-            ->scaleDown(width: 1000, height: 1000)
+            ->scaleDown(width: $max = max(600, min(2000, (int) \App\Models\Setting::get('product_img_max', 1000))), height: $max)
             ->toWebp(quality: 80);
         Storage::disk('public')->put($path, (string) $image);
 

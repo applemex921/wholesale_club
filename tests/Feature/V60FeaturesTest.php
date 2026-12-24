@@ -88,7 +88,7 @@ class V60FeaturesTest extends TestCase
         $u = Upazila::find(1);
 
         return $extra + ['account_type' => 'customer', 'country_id' => 1, 'name' => 'Rahim', 'phone' => '01812345678', 'address' => 'Road 1',
-            'division_id' => $u->district->division_id, 'district_id' => $u->district_id, 'upazila_id' => 1, 'terms' => '1'];
+            'division_id' => $u->district->division_id, 'district_id' => $u->district_id, 'upazila_id' => 1, 'terms' => '1', 'password' => 'mypass12', 'password_confirmation' => 'mypass12'];
     }
 
     public function test_customer_sees_own_products_and_prices(): void
@@ -148,16 +148,17 @@ class V60FeaturesTest extends TestCase
         $far = Upazila::whereHas('district', fn ($q) => $q->where('id', '!=', Upazila::find(1)->district_id))->first();
         $farData = ['division_id' => $far->district->division_id, 'district_id' => $far->district_id, 'upazila_id' => $far->id];
         $this->get('/locale/country/1');
-        $this->get('/register?type=customer')->assertOk()->assertSee('সাধারণ কাস্টমার')->assertDontSee('name="nid_no"', false)->assertDontSee('name="password"', false);
+        $this->get('/register?type=customer')->assertOk()->assertSee('সাধারণ কাস্টমার')->assertDontSee('name="nid_no"', false)->assertSee('name="password"', false); // v6.1: রেজিস্ট্রেশনে পাসওয়ার্ড
 
         $this->post('/register', $this->regData(['account_type' => 'shop', 'phone' => '01812345670'] + $farData))->assertSessionHasErrors('upazila_id');
         $this->assertDatabaseMissing('users', ['phone' => '01812345670']);
 
         $this->post('/register', $this->regData($farData))->assertRedirect(route('otp.show'));
+        $this->assertDatabaseMissing('users', ['phone' => '01812345678']); // v6.1: OTP এর আগে অ্যাকাউন্ট নেই
+        $this->post('/verify-otp', ['code' => $this->lastOtp('01812345678')])->assertRedirect(route('dashboard'));
         $u = User::where('phone', '01812345678')->firstOrFail();
         $this->assertTrue($u->isCustomer());
         $this->assertSame($this->shop->id, $u->profile->shop_id); // কাছে শপ নেই → প্রধান শপ
-        $this->post('/verify-otp', ['code' => $this->lastOtp('01812345678')])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($u);
         $this->get('/dashboard')->assertOk()->assertSee('সাধারণ কাস্টমার')->assertSee('কিস্তি দিন')->assertSee('টাকা যোগ');
     }
@@ -414,6 +415,25 @@ class V60FeaturesTest extends TestCase
         $this->get('/')->assertOk()->assertSee('ডাউনলোড অ্যাপ')->assertDontSee('ল্যাপটপ / কম্পিউটার');
         $this->get(route('app.manifest'))->assertOk()->assertJsonPath('icons.0.sizes', fn ($v) => is_string($v));
         @unlink($zip);
+    }
+
+    public function test_database_problems_show_bangla_help_instead_of_crash(): void
+    {
+        // আপডেটের পর migrate না করলে (নতুন টেবিল নেই) → সহজ বাংলা পেজ, কী চালাতে হবে
+        \Illuminate\Support\Facades\Schema::drop('kyc_requests');
+        $this->actingAs($this->admin)->get('/admin/kyc')->assertStatus(503)
+            ->assertSee('নতুন আপডেটের টেবিল/কলাম ডাটাবেজে বসানো হয়নি')->assertSee('setup.bat')->assertSee('php artisan migrate');
+        // JSON রিকোয়েস্টে স্বাভাবিক এরর
+        $this->actingAs($this->admin)->getJson('/admin/kyc')->assertStatus(500);
+
+        $this->assertSame('down', \App\Support\DbHelp::kind(new \PDOException('SQLSTATE[HY000] [2002] No connection could be made because the target machine actively refused it')));
+        $this->assertSame('nodb', \App\Support\DbHelp::kind(new \PDOException("SQLSTATE[HY000] [1049] Unknown database 'wholesale_club'")));
+        $this->assertSame('auth', \App\Support\DbHelp::kind(new \PDOException("SQLSTATE[HY000] [1045] Access denied for user 'root'@'localhost'")));
+        $this->assertNull(\App\Support\DbHelp::kind(new \RuntimeException('other')));
+
+        // wc:install: চলমান ডাটাবেজে শুধু migrate + ক্যাশ পরিষ্কার, ডাটা মোছে না
+        $this->artisan('wc:install')->assertSuccessful();
+        $this->assertSame(1, User::where('phone', '01700000000')->count());
     }
 
     public function test_installment_started_sms_on_delivery(): void

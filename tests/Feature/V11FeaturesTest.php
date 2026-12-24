@@ -76,7 +76,7 @@ class V11FeaturesTest extends TestCase
         $this->actingAs($user);
 
         $this->post('/buy-now', ['product_id' => $this->rice->id, 'qty' => 2])->assertRedirect(route('checkout.show', ['mode' => 'buy']));
-        $this->get('/checkout?mode=buy')->assertOk()->assertSee('চাল');
+        $this->get('/checkout?mode=buy')->assertOk()->assertViewHas('lines', fn ($l) => collect($l)->pluck('name')->contains('চাল'));
         $this->assertSame(0, $user->cartItems()->count()); // কার্টে যায়নি
 
         $this->postJson('/checkout/coupon', ['code' => 'once100', 'items' => [$this->rice->id => 3]])->assertOk()->assertJson(['ok' => true, 'discount' => 100]);

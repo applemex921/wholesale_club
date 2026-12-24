@@ -25,13 +25,16 @@ class RegisterRequest extends FormRequest
             'country_id' => ['required', 'integer', 'exists:countries,id'],
             'name' => ['required', 'string', 'max:100'],
             'business_name' => ['nullable', 'string', 'max:150'],
-            'phone' => ['required', 'regex:/^01[3-9][0-9]{8}$/', 'unique:users,phone'],
+            // v6.1: আগের ভার্সনের অসম্পূর্ণ রেজিস্ট্রেশন (OTP না বসানো, কখনো লগইন করেনি) নম্বর আটকায় না
+            'phone' => ['required', 'regex:/^01[3-9][0-9]{8}$/', \Illuminate\Validation\Rule::unique('users', 'phone')->where(fn ($q) => $q->where(fn ($w) => $w->whereNotNull('phone_verified_at')->orWhereNotNull('last_login_at')->orWhere('role', '!=', 'shopkeeper')))],
             'address' => ['required', 'string', 'max:255'],
             'division_id' => ['required', Rule::exists('divisions', 'id')->where('country_id', (int) $this->input('country_id'))],
             'district_id' => ['required', Rule::exists('districts', 'id')->where('division_id', (int) $this->input('division_id'))],
             'upazila_id' => ['required', Rule::exists('upazilas', 'id')->where('district_id', (int) $this->input('district_id'))],
             'shop_id' => ['nullable', 'integer', 'exists:shops,id'],
             'terms' => ['accepted'],
+            // v6.1: পাসওয়ার্ড বাছাই (পরে পাসওয়ার্ড বা OTP — দুইভাবেই লগইন)। সুপার অ্যাডমিন বন্ধ রাখলে শুধু OTP।
+            'password' => \App\Models\Setting::enabled('register_password') ? ['required', 'string', 'min:6', 'max:100', 'confirmed'] : ['nullable', 'string', 'min:6', 'max:100', 'confirmed'],
         ];
     }
 
@@ -49,6 +52,9 @@ class RegisterRequest extends FormRequest
             'phone.unique' => __('এই মোবাইল নম্বরে আগেই অ্যাকাউন্ট আছে। লগইন করুন।'),
             'terms.accepted' => __('শর্তাবলীতে সম্মতি দিন।'),
             'account_type.in' => __('অ্যাকাউন্টের ধরন বাছাই করুন।'),
+            'password.required' => __('একটা পাসওয়ার্ড দিন (কমপক্ষে ৬ অক্ষর)।'),
+            'password.min' => __('পাসওয়ার্ড কমপক্ষে ৬ অক্ষরের হতে হবে।'),
+            'password.confirmed' => __('দুই ঘরের পাসওয়ার্ড মেলেনি।'),
         ];
     }
 }

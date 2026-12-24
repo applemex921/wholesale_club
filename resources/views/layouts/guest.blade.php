@@ -15,6 +15,7 @@
     @include('partials.head')
 </head>
 <body class="min-h-screen">
+@include('partials.body-start')
 @php
     $company = \App\Models\Setting::get('company_name');
     $isAdminPanel = View::getSection('panel') === 'admin';

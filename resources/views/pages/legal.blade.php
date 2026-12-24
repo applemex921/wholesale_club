@@ -3,6 +3,7 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>@include('partials.head')</head>
 <body class="min-h-screen py-10 px-4">
+@include('partials.body-start')
 <div class="max-w-3xl mx-auto space-y-5">
     <a href="{{ url('/') }}" class="flex items-center gap-3"><img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-12 h-12 object-contain"><span class="font-extrabold text-lg">{{ \App\Support\Brand::name() }}</span></a>
     <div class="card space-y-4">

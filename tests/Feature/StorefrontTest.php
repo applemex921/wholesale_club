@@ -101,16 +101,19 @@ class StorefrontTest extends TestCase
         $this->post('/register', [
             'account_type' => 'shop', 'country_id' => 1, 'name' => 'নতুন', 'business_name' => 'নতুন স্টোর', 'phone' => '01712345678', 'address' => 'বাজার',
             'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => 1, 'terms' => '1',
+            'password' => 'mypass12', 'password_confirmation' => 'mypass12',
         ])->assertRedirect(route('otp.show'));
 
+        // v6.1: OTP সঠিক না বসানো পর্যন্ত অ্যাকাউন্ট তৈরি হয় না (অ্যাডমিনেও যায় না)
+        $this->assertDatabaseMissing('users', ['phone' => '01712345678']);
+        $this->post('/verify-otp', ['code' => '000000'])->assertSessionHas('error');
+        $this->assertDatabaseMissing('users', ['phone' => '01712345678']);
+        $this->post('/verify-otp', ['code' => $this->lastOtp('01712345678')])->assertRedirect(route('dashboard'));
+
         $user = User::where('phone', '01712345678')->firstOrFail();
-        $this->assertNull($user->phone_verified_at);
         $this->assertSame('shop', $user->account_type);
         $this->assertSame($this->shop1->id, $user->profile->shop_id); // এলাকার শপ নিজে থেকেই
         $this->assertSame('নতুন স্টোর', $user->profile->business_name);
-
-        $this->post('/verify-otp', ['code' => '000000'])->assertSessionHas('error');
-        $this->post('/verify-otp', ['code' => $this->lastOtp('01712345678')])->assertRedirect(route('dashboard'));
         $this->assertAuthenticatedAs($user);
         $this->assertNotNull($user->fresh()->phone_verified_at);
         $this->assertTrue(SmsLog::where('phone', '01712345678')->where('type', 'welcome')->exists()); // স্বাগতম SMS
@@ -131,7 +134,7 @@ class StorefrontTest extends TestCase
         $this->post('/register', [
             'account_type' => 'shop', 'country_id' => 1, 'name' => 'X', 'phone' => '01712345679', 'address' => 'x',
             'division_id' => $upazila->district->division_id, 'district_id' => $upazila->district_id, 'upazila_id' => 1,
-            'shop_id' => $other->id, 'terms' => '1',
+            'shop_id' => $other->id, 'terms' => '1', 'password' => 'mypass12', 'password_confirmation' => 'mypass12',
         ])->assertSessionHasErrors('shop_id');
         $this->assertDatabaseMissing('users', ['phone' => '01712345679']);
     }
@@ -165,7 +168,8 @@ class StorefrontTest extends TestCase
     public function test_catalog_and_cart_limited_to_own_shop(): void
     {
         $this->actingAs($this->shopkeeper('01911111111', $this->shop1));
-        $this->get('/products')->assertOk()->assertSee('চাল')->assertDontSee('তেল');
+        // v6.1: অন্য শপের স্টকের প্রোডাক্টও দেখায়, কিন্তু "স্টক শেষ" — কার্টে নেওয়া যায় না
+        $this->get('/products')->assertOk()->assertSee('চাল')->assertSee('তেল')->assertSee('স্টক শেষ');
         $this->post('/cart', ['product_id' => $this->oil->id, 'qty' => 1])->assertSessionHas('error');
         $this->post('/cart', ['product_id' => $this->rice->id, 'qty' => 11])->assertSessionHas('error');
         $this->post('/cart', ['product_id' => $this->rice->id, 'qty' => 2])->assertSessionHas('success');

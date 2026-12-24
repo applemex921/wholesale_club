@@ -19,7 +19,7 @@
     $span = [1 => '', 2 => 'sm:col-span-2', 3 => 'sm:col-span-3'][$total] ?? '';
 @endphp
 @if ($app['enabled'] && $total > 0)
-<div x-data="getApp(@js(['apk' => $app['apk'], 'kit' => (bool) $app['kit']]))" x-show="!standalone" @open-get-app.window="open = true" @install-web.window="open = true; installWeb()" class="get-app-wrap relative {{ $class ?? '' }}">
+<div x-data="getApp(@js(['apk' => $app['apk'], 'kit' => (bool) $app['kit'], 'seen' => (bool) auth()->user()?->app_seen_at, 'play' => $app['playstore']]))" x-show="!standalone" @open-get-app.window="open = true" @install-web.window="open = true; installWeb()" class="get-app-wrap relative {{ $class ?? '' }}">
     <button type="button" @click="open = true" class="get-app-btn" aria-haspopup="dialog">
         <span class="get-app-ico"><img src="{{ \App\Support\Brand::logo() }}" alt="" class="w-full h-full object-contain"></span>
         <span class="hidden sm:block text-left leading-tight"><span class="block text-[13px] font-extrabold">{{ __('অ্যাপ নিন') }}</span><span class="block text-[10px] text-white/80 font-semibold">{{ __('ফ্রি ডাউনলোড') }}</span></span>
@@ -41,11 +41,7 @@
                 </div>
                 <div class="-mt-10 px-4 sm:px-6 pb-6 relative grid {{ $cols }} gap-3">
                     @foreach ($opts as $key => [$title, $sub, $meta, $icon, $grad, $btn])
-                        @if ($key === 'apk')
-                        <a href="{{ $app['apk'] }}" @click="setTimeout(() => open = false, 600)"
-                        @else
-                        <button type="button" @click="installWeb()"
-                        @endif
+                        <button type="button" @click="choose('{{ $key }}')"
                            class="group relative flex sm:flex-col items-center text-left sm:text-center gap-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 p-4 shadow-lg shadow-slate-900/5 hover:-translate-y-1 hover:shadow-xl transition"
                            :class="'{{ $key }}' === (device === 'android' ? 'apk' : 'web') && 'ring-2 ring-brand-500'">
                             <span x-show="'{{ $key }}' === (device === 'android' ? 'apk' : 'web')" class="absolute -top-2.5 right-3 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 rounded-full bg-brand-600 text-white text-[10px] font-bold px-2 py-0.5 whitespace-nowrap">{{ __('আপনার ডিভাইসের জন্য') }}</span>
@@ -57,10 +53,10 @@
                             </span>
                             <span class="sm:mt-1 inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-bold text-white bg-linear-to-r {{ $grad }} group-hover:brightness-110">
                                 <x-icon name="download" class="w-3.5 h-3.5" /> <span class="hidden sm:inline">{{ $btn }}</span></span>
-                        @if ($key === 'apk')</a>@else</button>@endif
+                        </button>
                     @endforeach
                     @if ($app['playstore'])
-                        <a href="{{ $app['playstore'] }}" target="_blank" rel="noopener" @click="setTimeout(() => open = false, 300)"
+                        <a href="{{ $app['playstore'] }}" target="_blank" rel="noopener" @click="if (!choose('play')) $event.preventDefault()"
                            class="group relative flex sm:flex-col items-center sm:text-center gap-3 rounded-2xl bg-white dark:bg-slate-800 border border-slate-200/80 dark:border-white/10 p-4 shadow-lg shadow-slate-900/5 hover:-translate-y-1 hover:shadow-xl transition">
                             <span class="w-14 h-14 sm:w-16 sm:h-16 shrink-0 rounded-2xl grid place-items-center bg-linear-to-br from-amber-500 to-rose-500 shadow-lg">
                                 <svg viewBox="0 0 24 24" class="w-9 h-9 bg-white rounded-xl p-1.5"><path fill="#34A853" d="M3.6 1.8 13.8 12 3.6 22.2c-.4-.2-.6-.6-.6-1.1V2.9c0-.5.2-.9.6-1.1z"/><path fill="#FBBC04" d="m17.2 8.6-3.4 3.4 3.4 3.4 3.8-2.2c.7-.4.7-1.5 0-1.9z"/><path fill="#4285F4" d="M3.6 1.8c.3-.2.8-.2 1.2 0l12.4 6.8-3.4 3.4z"/><path fill="#EA4335" d="m13.8 12 3.4 3.4-12.4 6.8c-.4.2-.9.2-1.2 0z"/></svg>
@@ -73,6 +69,20 @@
                                 <x-icon name="external-link" class="w-3.5 h-3.5" /> <span class="hidden sm:inline">{{ __('খুলুন') }}</span></span>
                         </a>
                     @endif
+                    {{-- v6.1: এই ফোন/কম্পিউটারে বা এই অ্যাকাউন্টে আগে অ্যাপ ইনস্টল করা থাকলে আগে জিজ্ঞেস করে --}}
+                    <div x-show="ask" x-cloak x-transition class="{{ $span }} rounded-2xl border-2 border-amber-300 bg-amber-50 dark:bg-amber-500/10 dark:border-amber-500/40 p-4 text-sm space-y-3">
+                        <div class="flex items-start gap-3">
+                            <x-i3d name="mobile_phone_with_arrow" class="w-10 h-10 shrink-0" />
+                            <div>
+                                <div class="font-extrabold text-amber-900 dark:text-amber-200">{{ __('আপনার আগে থেকেই অ্যাপটি ডাউনলোড করা আছে।') }}</div>
+                                <div class="text-amber-800/90 dark:text-amber-200/80">{{ __('আপনি কি আবার ডাউনলোড করতে চান?') }}</div>
+                            </div>
+                        </div>
+                        <div class="flex flex-wrap gap-2">
+                            <button type="button" class="btn-primary" @click="confirmAgain()"><x-icon name="download" class="w-4 h-4" /> {{ __('হ্যাঁ, আবার ডাউনলোড করুন') }}</button>
+                            <button type="button" class="btn" @click="ask = null; open = false">{{ __('না') }}</button>
+                        </div>
+                    </div>
                     {{-- ব্রাউজার এক ক্লিকে ইনস্টল না দিলে: ধাপগুলো --}}
                     <div x-show="help" x-cloak x-transition class="{{ $span }} rounded-2xl bg-slate-50 dark:bg-white/[.04] p-4 text-sm space-y-2">
                         <div class="font-bold flex items-center gap-2"><x-i3d name="sparkles" class="w-6 h-6" /> {{ __('এভাবে ইনস্টল করুন') }}</div>

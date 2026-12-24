@@ -21,6 +21,9 @@ class PasswordResetController extends Controller
 
     public function sendOtp(Request $request, OtpService $otp)
     {
+        if (! \App\Models\Setting::enabled('otp_reset')) { // v6.1: সুপার অ্যাডমিন বন্ধ রেখেছেন
+            return back()->with('error', __('অনলাইনে পাসওয়ার্ড রিসেট এখন বন্ধ। অফিসে যোগাযোগ করুন:') . ' ' . \App\Models\Setting::get('company_phone'));
+        }
         $data = $request->validate(['phone' => ['required', 'regex:/^01[3-9][0-9]{8}$/']], ['phone.regex' => 'সঠিক মোবাইল নম্বর দিন।']);
         $user = User::where('phone', $data['phone'])->where('role', User::ROLE_SHOPKEEPER)->first();
         if ($user) {

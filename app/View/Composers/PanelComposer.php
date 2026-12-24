@@ -104,12 +104,14 @@ class PanelComposer
                 ['admin.categories.index', __('ক্যাটাগরি'), 'card_index_dividers', 'mg.categories', null, false],
                 ['admin.reports.index', __('রিপোর্ট'), 'chart_increasing', 'mg.reports', null, false],
                 ['admin.shop-reports.index', $user->isShopManager() ? __('আমার শপ রিপোর্ট') : __('শপ ম্যানেজার রিপোর্ট'), 'bar_chart', 'mg.shop_report', null, false],
+                ['admin.analytics.index', __('ভিজিটর ও অর্ডার রিপোর্ট'), 'globe_with_meridians', null, null, false], // v6.1
             ],
             __('মার্কেটিং') => [
                 ['admin.banners.index', __('ব্যানার স্লাইডার'), 'megaphone', null, null, true],
                 ['admin.coupons.index', __('কুপন কোড'), 'admission_tickets', null, null, true],
                 ['admin.cashback.index', __('ক্যাশব্যাক অফার'), 'wrapped_gift', null, null, true],
                 ['admin.notices.index', __('নোটিশ বোর্ড'), 'bell', null, null, true],
+                ['admin.seo.edit', __('SEO ও Facebook Pixel'), 'rocket', null, null, 'owner'], // v6.1
             ],
             __('ব্যবস্থাপনা') => [
                 ['admin.shops.index', __('শপ'), 'convenience_store', null, null, true],
@@ -119,6 +121,9 @@ class PanelComposer
                 ['admin.integrations.edit', __('সেটআপ (API/অ্যাপ)'), 'key', null, null, 'owner'],
                 ['admin.features.edit', __('ফিচার পারমিশন'), 'shield', null, null, 'owner'],
                 ['admin.business.edit', __('লোন, রিওয়ার্ড ও অর্ডার নিয়ম'), 'scroll', null, null, 'owner'],
+                ['admin.otp.edit', __('OTP ও SMS নিয়ন্ত্রণ'), 'locked', null, null, 'owner'], // v6.1
+                ['admin.agreement.edit', __('ক্রেডিট এগ্রিমেন্ট'), 'page_facing_up', null, null, 'owner'], // v6.1
+                ['admin.display.edit', __('প্রোডাক্টের ছবির সাইজ'), 'sparkles', null, null, 'owner'], // v6.1
                 ['admin.settings.edit', __('সেটিংস'), 'gear', null, null, 'owner'],
                 ['admin.activity-logs.index', __('অ্যাক্টিভিটি লগ'), 'desktop_computer', null, null, true],
                 ['admin.sms-logs.index', __('SMS লগ'), 'envelope', null, null, true],

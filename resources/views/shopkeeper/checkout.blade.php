@@ -7,6 +7,8 @@
 --}}
 @extends('layouts.shop')
 @section('title', __('চেকআউট'))
+@section('hide_mnav', '1')
+@push('px')<script>if(window.fbq)fbq('track','InitiateCheckout',{currency:'BDT'});if(window.gtag)gtag('event','begin_checkout',{currency:'BDT'});</script>@endpush
 @section('content')
 @php
     $f = fn ($k) => \App\Support\Features::on($k);
@@ -50,7 +52,7 @@
 </div>
 
 <form method="POST" action="{{ route('checkout.place') }}" enctype="multipart/form-data" x-data="checkoutPage({{ Js::from($opts) }})"
-      @submit="submitting = true" class="grid lg:grid-cols-[1fr_380px] gap-5 items-start pb-24 lg:pb-0">
+      @submit="submitting = true" class="grid lg:grid-cols-[1fr_380px] gap-5 items-start pb-28 lg:pb-0">
     @csrf
     <input type="hidden" name="mode" value="{{ $mode }}">
     <input type="hidden" name="client_key" value="{{ old('client_key', $clientKey) }}">
@@ -296,32 +298,49 @@
             </section>
             @endif
 
+            {{-- v6.1 সেলফি: ফোনে সরাসরি সামনের ক্যামেরা খোলে (HTTPS না থাকলেও চলে); ল্যাপটপে ওয়েবক্যাম; চাইলে গ্যালারি থেকে ছবি --}}
             <section class="card space-y-3" x-data="cameraCapture()">
-                <h2 class="card-title flex items-center gap-2"><img src="{{ asset('images/3d/bust_in_silhouette.webp') }}" alt="" class="w-7 h-7">{{ __('৫. আপনার ছবি তুলুন') }}</h2>
+                <h2 class="card-title flex items-center gap-2"><img src="{{ asset('images/3d/bust_in_silhouette.webp') }}" alt="" class="w-7 h-7">{{ __('৫. আপনার ছবি (সেলফি)') }}</h2>
                 <input type="hidden" name="photo_data" x-ref="input">
-                <div x-show="!photo" class="space-y-2">
-                    <video x-ref="video" x-show="stream" playsinline muted class="w-full max-w-sm rounded-xl bg-black"></video>
-                    <div class="flex gap-2">
-                        <button type="button" class="btn" @click="start()" x-show="!stream"><x-icon name="camera" class="w-4 h-4" /> {{ __('ক্যামেরা চালু করুন') }}</button>
-                        <button type="button" class="btn-primary" @click="snap()" x-show="stream">{{ __('ছবি তুলুন') }}</button>
+                <div x-show="!photo" class="space-y-3">
+                    <video x-ref="video" x-show="stream" playsinline muted autoplay class="w-full max-w-sm rounded-xl bg-black"></video>
+                    <div class="grid sm:grid-cols-2 gap-2" x-show="!stream">
+                        <label class="btn-primary justify-center cursor-pointer py-3!"><x-icon name="camera" class="w-5 h-5" /> {{ __('ফোনের ক্যামেরায় সেলফি তুলুন') }}
+                            <input type="file" accept="image/*" capture="user" class="sr-only" @change="fromFile($event)"></label>
+                        <button type="button" class="btn justify-center py-3!" @click="start()"><x-icon name="video" class="w-5 h-5" /> {{ __('ওয়েবক্যাম / লাইভ ক্যামেরা') }}</button>
                     </div>
+                    <button type="button" class="btn-primary" @click="snap()" x-show="stream"><x-icon name="camera" class="w-4 h-4" /> {{ __('ছবি তুলুন') }}</button>
+                    <label class="inline-flex items-center gap-1.5 text-xs font-semibold text-brand-600 dark:text-brand-300 cursor-pointer" x-show="!stream"><x-icon name="image" class="w-4 h-4" /> {{ __('অথবা গ্যালারি থেকে ছবি দিন') }}
+                        <input type="file" accept="image/*" class="sr-only" @change="fromFile($event)"></label>
                 </div>
                 <div x-show="photo" class="space-y-2">
-                    <img :src="photo" class="w-full max-w-sm rounded-xl border" alt="">
-                    <button type="button" class="btn btn-sm" @click="retake()">{{ __('আবার তুলুন') }}</button>
+                    <img :src="photo" class="w-full max-w-xs rounded-xl border" alt="">
+                    <button type="button" class="btn btn-sm" @click="retake()"><x-icon name="rotate-ccw" class="w-4 h-4" /> {{ __('আবার তুলুন') }}</button>
                 </div>
                 <div class="err" x-show="error" x-text="error"></div>
-                <div class="text-sm">
-                    <label class="label">{{ __('ক্যামেরা না চললে: মোবাইলে ছবি তুলে দিন') }}</label>
-                    <input type="file" name="photo_file" accept="image/*" capture="user" class="input">
-                </div>
+                @error('photo_data')<div class="err">{{ $message }}</div>@enderror
             </section>
 
+            {{-- v6.1 সিগনেচার: স্ক্রিনে আঙুল/মাউস দিয়ে, অথবা কাগজে সাইন করে তার ছবি আপলোড --}}
             <section class="card space-y-3" x-data="signatureBox()">
-                <h2 class="card-title flex items-center gap-2"><img src="{{ asset('images/3d/memo.webp') }}" alt="" class="w-7 h-7">{{ __('৬. নিচের বক্সে সিগনেচার দিন') }}</h2>
+                <h2 class="card-title flex items-center gap-2"><img src="{{ asset('images/3d/memo.webp') }}" alt="" class="w-7 h-7">{{ __('৬. সিগনেচার') }}</h2>
                 <input type="hidden" name="signature_data" x-ref="input">
-                <canvas x-ref="canvas" class="w-full h-44 border-2 border-dashed border-slate-300 rounded-xl bg-white touch-none"></canvas>
-                <button type="button" class="btn btn-sm" @click="clear()">{{ __('মুছে আবার দিন') }}</button>
+                <div class="seg w-full sm:w-auto">
+                    <button type="button" :class="mode === 'draw' && 'on'" @click="setMode('draw')" class="flex-1">{{ __('স্ক্রিনে সাইন') }}</button>
+                    <button type="button" :class="mode === 'upload' && 'on'" @click="setMode('upload')" class="flex-1">{{ __('সাইনের ছবি আপলোড') }}</button>
+                </div>
+                <div x-show="mode === 'draw'" class="space-y-2">
+                    <canvas x-ref="canvas" class="w-full h-44 border-2 border-dashed border-slate-300 rounded-xl bg-white touch-none"></canvas>
+                    <button type="button" class="btn btn-sm" @click="clear()">{{ __('মুছে আবার দিন') }}</button>
+                </div>
+                <div x-show="mode === 'upload'" x-cloak class="space-y-2">
+                    <p class="text-xs text-slate-500">{{ __('সাদা কাগজে কালো/নীল কলমে সাইন করে ছবি তুলুন বা গ্যালারি থেকে দিন। ছবি অটো পরিষ্কার করে বসবে।') }}</p>
+                    <label class="btn justify-center cursor-pointer w-full sm:w-auto"><x-icon name="upload" class="w-4 h-4" /> {{ __('সাইনের ছবি বাছাই করুন') }}
+                        <input type="file" accept="image/*" class="sr-only" @change="fromFile($event)"></label>
+                    <img x-show="preview" :src="preview" class="h-28 rounded-xl border bg-white p-2" alt="">
+                </div>
+                <div class="err" x-show="error" x-text="error"></div>
+                @error('signature_data')<div class="err">{{ $message }}</div>@enderror
             </section>
 
             <section class="card space-y-3">
@@ -329,7 +348,7 @@
                 <div class="text-sm text-slate-700 dark:text-slate-300 whitespace-pre-line bg-slate-50 dark:bg-white/[.03] rounded-xl p-3 max-h-48 overflow-y-auto">{{ $terms }}</div>
                 <label class="flex items-start gap-2 text-sm">
                     <input type="checkbox" name="terms" value="1" class="check mt-1" @checked(old('terms'))>
-                    <span>{{ __('আমি উপরের শর্তাবলী পড়েছি এবং মেনে নিচ্ছি। প্রতিদিন নির্ধারিত কিস্তি পরিশোধ করব।') }} <a href="{{ route('terms') }}" target="_blank" class="link-more">{{ __('পূর্ণ শর্তাবলী') }}</a></span>
+                    <span>{{ \App\Support\Agreement::get('agr_checkout_text') }} <a href="{{ route('terms') }}" target="_blank" class="link-more">{{ __('পূর্ণ শর্তাবলী') }}</a></span>
                 </label>
             </section>
         </div>
@@ -397,9 +416,10 @@
     </aside>
 
     {{-- মোবাইলে নিচে স্টিকি সাবমিট বার --}}
-    <div class="lg:hidden fixed inset-x-0 bottom-0 z-30 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-white/10 px-4 py-3 flex items-center gap-3">
-        <div class="flex-1"><div class="text-[11px] text-slate-500">{{ __('মোট') }}</div><div class="text-lg font-extrabold" x-text="money(type === 'credit' ? payable : total)"></div></div>
-        <button class="btn-primary py-3! px-5!" :disabled="!canSubmit"><x-icon name="lock" class="w-4 h-4" /> <span x-text="submitting ? '...' : {{ Js::from(__('অর্ডার করুন')) }}">{{ __('অর্ডার করুন') }}</span></button>
+    <div class="m-paybar lg:hidden fixed inset-x-0 bottom-0 z-40 bg-white/95 dark:bg-slate-900/95 backdrop-blur border-t border-slate-200 dark:border-white/10 px-4 pt-3 flex items-center gap-3 shadow-[0_-10px_30px_-12px_rgba(15,23,42,.35)]">
+        <div class="flex-1 min-w-0"><div class="text-[11px] text-slate-500 truncate" x-text="!type ? {{ Js::from(__('আগে পেমেন্ট মেথড বাছাই করুন')) }} : {{ Js::from(__('মোট')) }}">{{ __('মোট') }}</div><div class="text-lg font-extrabold" x-text="money(type === 'credit' ? payable : total)"></div></div>
+        <button class="btn-primary py-3! px-4! shrink-0" :disabled="!canSubmit"><x-icon name="lock" class="w-4 h-4" />
+            <span x-text="submitting ? {{ Js::from(__('অপেক্ষা করুন...')) }} : (type === 'gateway' ? {{ Js::from(__('পেমেন্ট করে অর্ডার')) }} : (type === 'credit' ? {{ Js::from(__('ক্রেডিটে অর্ডার')) }} : {{ Js::from(__('অর্ডার করুন')) }}))">{{ __('অর্ডার করুন') }}</span></button>
     </div>
 </form>
 @endsection

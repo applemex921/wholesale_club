@@ -107,6 +107,17 @@
     </div>
 </div>
 
+{{-- v6.1: ফেক অর্ডার চিহ্ন — রিপোর্টে আলাদা গোনা হয়, বিক্রিতে যোগ হয় না --}}
+<form method="POST" action="{{ route('admin.orders.fake', $order) }}" class="card flex flex-wrap items-center gap-3 {{ $order->is_fake ? 'ring-2 ring-fuchsia-400' : '' }}">@csrf
+    <x-icon name="shield" class="w-6 h-6 {{ $order->is_fake ? 'text-fuchsia-600' : 'text-slate-400' }}" />
+    <div class="flex-1 min-w-[200px]">
+        <div class="card-title">{{ $order->is_fake ? __('এই অর্ডারটি ফেক হিসেবে চিহ্নিত') : __('অর্ডারটি কি ফেক?') }}</div>
+        <div class="text-xs text-slate-500">{{ $order->is_fake ? ($order->fake_reason ?: __('কারণ লেখা নেই')).' · '.$order->fake_marked_at?->diffForHumans() : __('ভুয়া নাম/ফোন, ফোন ধরে না, বারবার বাতিল — এমন হলে চিহ্নিত করুন। ভিজিটর রিপোর্টে আলাদা দেখাবে।') }}</div>
+    </div>
+    @unless ($order->is_fake)<input name="reason" maxlength="200" class="input w-auto flex-1 min-w-[180px]" placeholder="{{ __('কারণ (ঐচ্ছিক)') }}">@endunless
+    <button class="btn {{ $order->is_fake ? '' : 'btn-danger' }}">{{ $order->is_fake ? __('ফেক চিহ্ন তুলে দিন') : __('ফেক হিসেবে চিহ্নিত করুন') }}</button>
+</form>
+
 <div class="grid lg:grid-cols-3 gap-4">
     <div class="card lg:col-span-2 overflow-x-auto">
         <h3 class="card-title flex items-center gap-2 mb-3">{{ __('আইটেম') }}</h3>

@@ -110,7 +110,7 @@ class CheckoutController extends Controller
             'presets' => array_filter(array_map('trim', explode(',', (string) Setting::get('daily_installment_presets')))),
             'minDaily' => Setting::get('min_daily_installment'),
             'maxDaily' => Setting::get('max_daily_installment'),
-            'terms' => Setting::get('voucher_terms'),
+            'terms' => \App\Support\Agreement::get('agr_terms'), // v6.1: অ্যাডমিন → এগ্রিমেন্ট পেজের শর্তাবলী
             'gateways' => PaymentService::onlineGateways(),
             'manualMethods' => Setting::enabled('manual_payment_enabled') ? PaymentMethod::active()->get() : collect(),
             'couponsEnabled' => Features::on('sk.coupons'),
@@ -224,6 +224,8 @@ class CheckoutController extends Controller
             throw $e;
         }
         $this->clearSource($request, $mode);
+        // v6.1: Facebook Pixel / Google Analytics — অর্ডার হয়েছে (Purchase)
+        \App\Support\Seo::event('Purchase', ['value' => (float) $order->total, 'currency' => 'BDT', 'content_type' => 'product', 'num_items' => (int) $order->items()->sum('qty'), 'order_id' => $order->order_no]);
 
         if ($type === 'gateway' && $order->status === 'awaiting_payment') {
             try {

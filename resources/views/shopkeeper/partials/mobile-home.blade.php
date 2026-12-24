@@ -9,6 +9,8 @@
     $mLimit = (float) ($account->credit_limit ?? 0);
     $mUsed = (float) ($account->credit_used ?? 0);
     $mPct = $mLimit > 0 ? min(100, (int) round($mUsed / $mLimit * 100)) : 0;
+    $mAvail = $account ? (float) $account->available() : 0; // ল্যাপটপের ড্যাশবোর্ডের মতো একই হিসাব
+    $mCredit = app(\App\Services\CreditService::class)->eligibility($user);
     $hour = (int) now()->format('G');
     $plan = $plans->first();
     $kycPending = \App\Models\KycRequest::where('user_id', $user->id)->where('status', 'pending')->exists();
@@ -40,9 +42,11 @@
                     <a href="{{ route('credit.index') }}" class="rounded-2xl bg-white/10 ring-1 ring-white/15 px-3 py-2.5 block">
                         <span class="block text-[11px] text-white/75 font-semibold">{{ __('ক্রেডিট ব্যালেন্স') }}</span>
                         @if ($mLimit > 0)
-                            <span class="block text-lg font-extrabold leading-tight">৳{{ number_format(max(0, $mLimit - $mUsed)) }}</span>
+                            <span class="block text-lg font-extrabold leading-tight">৳{{ number_format(max(0, $mAvail)) }}</span>
                             <span class="mt-1.5 block h-1.5 rounded-full bg-white/20 overflow-hidden"><span class="block h-full rounded-full bg-linear-to-r from-amber-200 to-amber-400" style="width: {{ $mPct }}%"></span></span>
                             <span class="block mt-1 text-[10px] text-white/70">{{ __('লিমিট') }} ৳{{ number_format($mLimit) }}</span>
+                            @if ($mCredit['ok'])<span class="mt-0.5 inline-flex items-center gap-1 text-[10px] font-bold text-emerald-200"><span class="w-1.5 h-1.5 rounded-full bg-emerald-300"></span>{{ __('ক্রেডিট চালু') }}</span>
+                            @else<span class="mt-0.5 block text-[10px] font-bold text-amber-200 leading-tight">{{ \Illuminate\Support\Str::limit($mCredit['reason'], 60) }}</span>@endif
                         @else
                             <span class="block text-lg font-extrabold leading-tight">৳0</span>
                             <span class="mt-1 inline-flex items-center gap-1 text-[10px] font-bold text-amber-200"><x-icon name="id-card" class="w-3.5 h-3.5" /> {{ $kycPending ? __('যাচাই চলছে') : __('NID দিয়ে যাচাই করুন') }}</span>
@@ -95,9 +99,7 @@
             <div class="flex gap-2.5 overflow-x-auto snap-x pb-1 -mx-4 px-4 scroll-thin">
                 @foreach ($forYou as $p)
                     <a href="{{ route('catalog', ['q' => $p->name]) }}" class="m-prod">
-                        <span class="block aspect-square rounded-2xl bg-slate-50 dark:bg-white/5 overflow-hidden">
-                            @if ($p->imageUrl())<img src="{{ $p->imageUrl() }}" alt="" class="w-full h-full object-cover" loading="lazy">@else<span class="w-full h-full grid place-items-center text-slate-300"><x-icon name="package" class="w-8 h-8" /></span>@endif
-                        </span>
+                        <x-product-gallery :urls="$p->imageUrls()" :alt="$p->name" class="block" />
                         <span class="mt-2 block text-[12px] font-bold text-slate-800 dark:text-slate-100 line-clamp-2 leading-snug">{{ $p->name }}</span>
                         <span class="mt-1 flex items-center gap-1.5"><b class="text-sm text-brand-600 dark:text-amber-300">৳{{ number_format((float) $p->salePrice()) }}</b>@if ($p->originalPrice())<s class="text-[10px] text-slate-400">৳{{ number_format((float) $p->originalPrice()) }}</s>@endif</span>
                     </a>

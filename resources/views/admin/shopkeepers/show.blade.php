@@ -87,12 +87,18 @@
                 <span class="text-slate-500">{{ __('বাকি লিমিট') }}</span><span class="text-right font-semibold"><x-money :amount="$account->available()" /></span>
                 <span class="text-slate-500">{{ __('Overdue দিন') }}</span><span class="text-right {{ $overdueDays ? 'text-red-600 font-semibold' : '' }}">{{ $overdueDays }}</span>
             </div>
+            @php $elig = app(\App\Services\CreditService::class)->eligibility($user); @endphp
+            <div class="rounded-xl px-3 py-2 text-xs font-semibold {{ $elig['ok'] ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/10 dark:text-emerald-300' : 'bg-amber-50 text-amber-800 dark:bg-amber-500/10 dark:text-amber-200' }}">
+                {{ $elig['ok'] ? __('এই কাস্টমার এখন ফোন ও ল্যাপটপ — দুই জায়গা থেকেই ক্রেডিটে কিনতে পারবে।') : __('এখনো ক্রেডিটে কিনতে পারবে না:') . ' ' . $elig['reason'] }}
+            </div>
             @if ($account->blocked_reason)<div class="text-xs text-red-600">{{ __('ব্লকের কারণ:') }} {{ $account->blocked_reason === 'overdue' ? __('কিস্তি বকেয়া (অটো)') : __('অ্যাডমিন') }}</div>@endif
             @if ($isAdmin)
                 <form method="POST" action="{{ route('admin.shopkeepers.credit-limit', $user) }}" class="space-y-2 pt-2 border-t">@csrf
                     <label class="label">{{ __('নতুন ক্রেডিট লিমিট (৳)') }}</label>
                     <input type="number" step="0.01" min="0" name="credit_limit" value="{{ $account->credit_limit }}" class="input" required>
                     <input name="note" class="input" placeholder="{{ __('নোট (ঐচ্ছিক)') }}">
+                    <label class="flex items-start gap-2 text-xs"><input type="checkbox" name="activate_now" value="1" class="check mt-0.5" @checked(! $elig['ok'])>
+                        <span>{{ __('ক্রেডিট এখনই চালু করুন — NID ও ফিল্ড যাচাই বাকি থাকলেও অ্যাডমিনের অনুমতিতে চালু হবে, ক্রেডিট ব্লক থাকলে খুলে যাবে') }}</span></label>
                     <button class="btn-primary w-full">{{ __('লিমিট সেভ') }}</button>
                 </form>
                 <form method="POST" action="{{ route('admin.shopkeepers.credit-status', $user) }}">@csrf
@@ -222,4 +228,31 @@
         </tbody></table>
     </div>
 </div>
+
+{{-- v6.1: অ্যাকাউন্ট পুরোপুরি ডিলিট (শুধু সুপার অ্যাডমিন) --}}
+@if (auth()->user()->isSuperAdmin())
+@php $delSvc = app(\App\Services\AccountDeletionService::class); $delBlock = $delSvc->blockers($user); $delBal = $delSvc->balances($user); @endphp
+<details class="card border border-rose-200 dark:border-rose-500/30" @if ($errors->has('confirm_phone')) open @endif>
+    <summary class="cursor-pointer card-title text-rose-700 dark:text-rose-300 flex items-center gap-2"><x-icon name="trash-2" class="w-5 h-5" /> {{ __('অ্যাকাউন্ট ডিলিট করুন') }}</summary>
+    <div class="mt-3 space-y-3 text-sm">
+        <p class="text-slate-600 dark:text-slate-400">{{ __('ডিলিট করলে এই দোকানদার/কাস্টমার আর লগইন করতে পারবে না, অ্যাডমিনের তালিকা থেকেও চলে যাবে। একই মোবাইল নম্বরে চাইলে আবার নতুন করে রেজিস্ট্রেশন করতে পারবে। আগে কোনো অর্ডার/পেমেন্ট থাকলে সেগুলোর হিসাব রিপোর্টে থেকে যাবে, নইলে সব কিছু একদম মুছে যাবে।') }}</p>
+        @if ($delBlock)
+            <div class="alert alert-error"><div>@foreach ($delBlock as $b)<div>{{ $b }}</div>@endforeach</div></div>
+        @else
+            <form method="POST" action="{{ route('admin.shopkeepers.destroy', $user) }}" class="space-y-3" onsubmit="return confirm({{ Js::from(__('নিশ্চিতভাবে এই অ্যাকাউন্ট ডিলিট করবেন? এটা ফেরানো যাবে না।')) }})">
+                @csrf @method('DELETE')
+                @if ($delBal)
+                    <label class="alert alert-warn flex items-start gap-2"><input type="checkbox" name="forfeit" value="1" class="check mt-1" required>
+                        <span>{{ __('এই অ্যাকাউন্টে ব্যালেন্স আছে:') }} @foreach ($delBal as $k => $amt)<b>{{ $k === 'wallet' ? __('মেইন') : __('রিওয়ার্ড') }} <x-money :amount="$amt" /></b>@if (! $loop->last), @endif @endforeach — {{ __('ডিলিট করলে এই টাকা আর ফেরত দেওয়া যাবে না। দরকার হলে আগে "ওয়ালেট সমন্বয়" দিয়ে ফেরত দিন।') }}</span></label>
+                @endif
+                <div class="grid sm:grid-cols-[1fr_auto] gap-2 items-end">
+                    <div><label class="label">{{ __('নিশ্চিত করতে এই মোবাইল নম্বরটা লিখুন:') }} <b>{{ $user->phone }}</b></label><input name="confirm_phone" class="input" inputmode="numeric" autocomplete="off" required>
+                        @error('confirm_phone')<div class="text-xs text-rose-600 mt-1">{{ $message }}</div>@enderror</div>
+                    <button class="btn btn-danger"><x-icon name="trash-2" class="w-4 h-4" /> {{ __('পুরোপুরি ডিলিট') }}</button>
+                </div>
+            </form>
+        @endif
+    </div>
+</details>
+@endif
 @endsection

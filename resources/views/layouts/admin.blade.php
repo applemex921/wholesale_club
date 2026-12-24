@@ -21,7 +21,7 @@
 <head>
     @include('partials.head')
 </head>
-<body class="min-h-screen pb-24 lg:pb-0" x-data="{ menu: false }" :class="menu && 'overflow-hidden lg:overflow-auto'">
+<body class="min-h-screen pb-mnav" x-data="{ menu: false }" :class="menu && 'overflow-hidden lg:overflow-auto'">
 @php
     $u = auth()->user();
     $isAdmin = $u->isAdmin();
@@ -48,6 +48,8 @@
             <span class="block text-xs text-slate-400 truncate">{{ $panel['role_label'] }} · {{ __('অনলাইন') }}</span>
         </span>
     </div>
+    {{-- v6.1: প্যানেল থেকে ওয়েবসাইটের হোম দেখা (নতুন ট্যাবে; আর অ্যাডমিনে ফিরে আসবে না) --}}
+    <a href="{{ route('home') }}" target="_blank" rel="noopener" class="mx-4 mt-2 flex items-center justify-center gap-2 rounded-xl border border-white/10 px-3 py-2 text-xs font-bold text-slate-300 hover:bg-white/[.06] hover:text-white"><x-icon name="globe" class="w-4 h-4" /> {{ __('ওয়েবসাইট দেখুন') }} <x-icon name="external-link" class="w-3.5 h-3.5" /></a>
 
     @include('partials.sidebar-menu')
 

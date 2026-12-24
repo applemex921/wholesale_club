@@ -136,7 +136,7 @@ class GatewayCatalog
                 'sandbox' => 'paystation_sandbox',
                 'ready' => Gateway::paystationReady(),
                 'fields' => [
-                    ['key' => 'paystation_merchant_id', 'label' => 'Merchant ID', 'max' => 100, 'placeholder' => '104-1653730183'],
+                    ['key' => 'paystation_merchant_id', 'label' => 'Merchant ID', 'max' => 100, 'placeholder' => '104-XXXXXXXXXX'],
                     ['key' => 'paystation_password', 'label' => 'Password', 'secret' => true, 'max' => 200],
                 ],
                 'urls' => ['Callback URL' => url('/payment/paystation') . '/{tran}', 'IPN URL' => route('payment.paystation.ipn')],

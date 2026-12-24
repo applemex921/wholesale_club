@@ -27,8 +27,10 @@ class CatalogController extends Controller
             ->where('status', 'active')
             ->forBuyer() // v6.0: দোকানদার / সাধারণ কাস্টমারের আলাদা প্রোডাক্ট
             ->when($byDistrict, fn ($q) => $q->forArea($area))
-            ->whereHas('stocks', fn ($q) => $q->where('shop_id', $shopId)->whereColumn('quantity', '>', 'reserved_qty'))
+            // v6.1: শপে স্টক না থাকলেও প্রোডাক্ট দেখাবে ("স্টক শেষ"), যাতে "সারা বাংলাদেশ" প্রোডাক্ট সব জায়গায় দেখা যায়; স্টক থাকা গুলো আগে
             ->with(['category', 'images', 'stocks' => fn ($q) => $q->where('shop_id', $shopId)])
+            ->orderByDesc(\App\Models\ShopStock::selectRaw('CASE WHEN COUNT(*) > 0 THEN 1 ELSE 0 END')->whereColumn('shop_stocks.product_id', 'products.id')
+                ->where('shop_stocks.shop_id', (int) $shopId)->whereColumn('shop_stocks.quantity', '>', 'shop_stocks.reserved_qty'))
             ->when($request->filled('q'), fn ($q) => $q->where(fn ($w) => $w
                 ->where('name', 'like', '%' . $request->q . '%')->orWhere('sku', 'like', '%' . $request->q . '%')))
             ->when($request->filled('category'), fn ($q) => $q->where('category_id', $request->category))

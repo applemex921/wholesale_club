@@ -40,14 +40,17 @@ class ProductRequest extends FormRequest
             'compare_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],
             'audience' => ['nullable', 'in:all,shop,customer'],                 // v6.0
             'customer_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'], // v6.0: সাধারণ কাস্টমারের দাম
+            'shop_price' => ['nullable', 'numeric', 'min:0', 'max:99999999'],     // v6.1: দোকানদারের দাম
+            'stock_all_shops' => ['nullable', 'boolean'],                          // v6.1: সব শপে একই স্টক
+            'add_qty_all' => ['nullable', 'integer', 'min:1', 'max:1000000'],      // v6.1: এডিটে সব শপে স্টক যোগ
             'discount_percent' => ['nullable', 'numeric', 'min:0', 'max:90'],
             'min_order_qty' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'qty_step' => ['nullable', 'integer', 'min:1', 'max:100000'],
             'delivery_days_cash' => ['nullable', 'integer', 'min:0', 'max:90'],
             'delivery_days_credit' => ['nullable', 'integer', 'min:0', 'max:90'],
             // যত খুশি ছবি (একসাথে সর্বোচ্চ ১০টা আপলোড, পরে আরও যোগ করা যায়)
-            'images' => ['nullable', 'array', 'max:10'],
-            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:' . config('wholesale.max_image_kb')],
+            'images' => ['nullable', 'array', 'max:20'],
+            'images.*' => ['image', 'mimes:jpg,jpeg,png,webp', 'max:10240'], // v6.1: ব্রাউজারেই ছোট করে পাঠায়, তাই বড় ছবিও চলে
             'remove_images' => ['nullable', 'array'], 'remove_images.*' => ['integer'],
             'image_order' => ['nullable', 'array'], 'image_order.*' => ['integer'],
             // কেনা দাম ও প্রথম স্টক (v4.1) — দিলে স্টক ইন হয় এবং ক্রয় হিসাবে ওঠে

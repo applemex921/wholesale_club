@@ -52,6 +52,19 @@ Route::get('/terms', [AppController::class, 'terms'])->name('terms');
 Route::get('/privacy', [AppController::class, 'privacy'])->name('privacy');
 Route::get('/p/{code}', PayLinkController::class)->where('code', '[A-Za-z0-9]{6,16}')->middleware('throttle:30,1')->name('pay.short');
 
+// v6.1: পেজে ঢোকার আগে OTP (অ্যাডমিন → OTP ও SMS), SEO (robots.txt, sitemap.xml), পাবলিক প্রোডাক্ট পেজ, অ্যাপ থেকে ঢোকা চিহ্ন
+Route::middleware('auth')->group(function () {
+    Route::get('/otp-check', [\App\Http\Controllers\OtpGateController::class, 'show'])->name('otp-gate.show');
+    Route::post('/otp-check', [\App\Http\Controllers\OtpGateController::class, 'verify'])->middleware('throttle:10,1')->name('otp-gate.verify');
+    Route::post('/otp-check/resend', [\App\Http\Controllers\OtpGateController::class, 'resend'])->middleware('throttle:3,1')->name('otp-gate.resend');
+});
+Route::get('/robots.txt', [\App\Http\Controllers\SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/shop', [\App\Http\Controllers\SeoController::class, 'shop'])->name('public.shop');
+Route::get('/shop/{product}/{slug?}', [\App\Http\Controllers\SeoController::class, 'product'])->whereNumber('product')->where('slug', '[^/]*')->name('public.product');
+Route::post('/app/seen', [AppController::class, 'seen'])->middleware('throttle:20,1')->name('app.seen');
+Route::get('/csrf-token', fn () => response()->json(['token' => csrf_token()])->header('Cache-Control', 'no-store'))->middleware('throttle:60,1')->name('csrf.refresh');
+
 // ---------- SSLCommerz (CSRF মুক্ত, bootstrap/app.php দেখো) ----------
 Route::post('/payment/ipn', [SslCommerzController::class, 'ipn'])->name('payment.ipn');
 Route::match(['get', 'post'], '/payment/success', [SslCommerzController::class, 'success'])->name('payment.success');
@@ -248,6 +261,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
     Route::middleware(['auth', 'role:super_admin,admin,shop_manager'])->group(function () {
 
+        // v6.1: ভিজিটর ও অর্ডার রিপোর্ট (শপ ম্যানেজার নিজের শপের), অর্ডার "ফেক" চিহ্ন
+        Route::get('/analytics', [Admin\AnalyticsController::class, 'index'])->name('analytics.index');
+        Route::post('/orders/{order}/fake', [Admin\AnalyticsController::class, 'markFake'])->middleware('feature:mg.orders')->name('orders.fake');
+
         // দোকানদার: তালিকা, ভেরিফিকেশন, ক্রেডিট
         Route::get('/search', Admin\SearchController::class)->middleware('feature:mg.search')->name('search');
 
@@ -394,6 +411,7 @@ Route::prefix('admin')->name('admin.')->group(function () {
             // ---------- শুধু সুপার অ্যাডমিন (মালিক): ফাইন্যান্সিয়াল সেটিংস, পেমেন্ট গেটওয়ে, অ্যাডমিন তৈরি ----------
             Route::middleware('role:super_admin')->group(function () {
                 Route::post('/shopkeepers/{user}/wallet-adjust', [Admin\PaymentController::class, 'walletAdjust'])->name('shopkeepers.wallet-adjust');
+                Route::delete('/shopkeepers/{user}', [Admin\ShopkeeperController::class, 'destroy'])->name('shopkeepers.destroy'); // v6.1: অ্যাকাউন্ট পুরোপুরি ডিলিট
                 Route::get('/settings', [Admin\SettingController::class, 'edit'])->name('settings.edit');
                 // v5.0: লোন মেয়াদ (১০/২০/৩০ দিন), রিওয়ার্ড, মিনিমাম অর্ডার, ক্রেডিট বৃদ্ধি, জেলাভিত্তিক প্রোডাক্ট
                 Route::get('/business-settings', [Admin\BusinessSettingController::class, 'edit'])->name('business.edit');
@@ -405,6 +423,16 @@ Route::prefix('admin')->name('admin.')->group(function () {
                 Route::put('/features', [Admin\FeatureController::class, 'update'])->name('features.update');
                 Route::post('/sms-test', [Admin\FeatureController::class, 'testSms'])->middleware('throttle:5,1')->name('sms-test');
                 Route::resource('payment-methods', Admin\PaymentMethodController::class)->except(['show']);
+                // v6.1: OTP ও SMS নিয়ন্ত্রণ, এগ্রিমেন্ট এডিটর, SEO + Pixel, প্রোডাক্টের ছবির সাইজ
+                Route::get('/otp-sms', [Admin\SiteController::class, 'otp'])->name('otp.edit');
+                Route::put('/otp-sms', [Admin\SiteController::class, 'saveOtp'])->name('otp.update');
+                Route::get('/agreement', [Admin\SiteController::class, 'agreement'])->name('agreement.edit');
+                Route::put('/agreement', [Admin\SiteController::class, 'saveAgreement'])->name('agreement.update');
+                Route::get('/agreement/preview', [Admin\SiteController::class, 'agreementPreview'])->name('agreement.preview');
+                Route::get('/seo', [Admin\SiteController::class, 'seo'])->name('seo.edit');
+                Route::put('/seo', [Admin\SiteController::class, 'saveSeo'])->name('seo.update');
+                Route::get('/product-display', [Admin\SiteController::class, 'display'])->name('display.edit');
+                Route::put('/product-display', [Admin\SiteController::class, 'saveDisplay'])->name('display.update');
                 Route::get('/setup/{tab?}', [Admin\IntegrationController::class, 'edit'])->name('integrations.edit');
                 Route::put('/setup/{tab}', [Admin\IntegrationController::class, 'update'])->name('integrations.update');
                 Route::post('/setup/test/{gateway}', [Admin\IntegrationController::class, 'test'])->middleware('throttle:10,1')->name('integrations.test');

@@ -67,7 +67,7 @@ class VoucherService
                 'photo' => $kind === 'agreement' ? $this->dataUri($order->photo_path) : null,
                 'signature' => $kind === 'agreement' ? $this->dataUri($order->signature_path) : null,
                 'company' => Setting::get('company_name'),
-                'terms' => Setting::get('voucher_terms'),
+                'terms' => $kind === 'agreement' ? \App\Support\Agreement::get('agr_terms') : Setting::get('voucher_terms'),
                 'helpline' => Setting::get('company_phone'),
             ])->render();
 

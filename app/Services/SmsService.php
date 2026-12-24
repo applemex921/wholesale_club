@@ -25,6 +25,10 @@ class SmsService
 
     public function send(string $phone, string $message, string $type, ?int $userId = null, bool $now = false): bool
     {
+        // v6.1: সুপার অ্যাডমিন → OTP ও SMS থেকে যে SMS বন্ধ করা আছে সেটা যাবে না (OTP ও ডেলিভারি কোড সবসময় যায়)
+        if (! str_starts_with($type, 'otp') && $type !== 'delivery_otp' && $type !== 'test' && \App\Models\Setting::get('sms_off_' . (['due_reminder' => 'reminder'][$type] ?? $type)) === '1') {
+            return false;
+        }
         $log = SmsLog::create([
             'user_id' => $userId,
             'phone' => $phone,

@@ -242,11 +242,14 @@
     .m-prod { @apply shrink-0 w-[132px] snap-start rounded-3xl bg-white ring-1 ring-slate-200/80 p-2.5 shadow-[0_10px_24px_-18px_rgba(15,23,42,.5)] dark:bg-white/[.05] dark:ring-white/10; }
 
     /* নিচের ভাসমান নেভ বার + মাঝের বাবল */
-    .m-nav { @apply fixed bottom-3 inset-x-3 z-30 h-16 rounded-[26px] grid items-center bg-white/90 ring-1 ring-slate-200 shadow-[0_18px_40px_-16px_rgba(15,23,42,.45)] backdrop-blur-xl dark:bg-[#12163a]/90 dark:ring-white/10; padding-bottom: env(safe-area-inset-bottom); }
-    .m-nav a { @apply flex flex-col items-center justify-center gap-0.5 h-full text-[10.5px] font-bold text-slate-500 dark:text-slate-400; }
-    .m-nav a svg { @apply w-[21px] h-[21px]; }
+    /* v6.1 iPhone: নিচের বার স্ক্রল করলে ভাঙবে না — নিজের লেয়ারে (translateZ), নির্দিষ্ট উচ্চতা, safe-area আলাদা করে নিচে যোগ, লেখা এক লাইনে */
+    .m-nav { @apply fixed inset-x-3 z-40 h-16 rounded-[26px] grid items-center bg-white/95 ring-1 ring-slate-200 shadow-[0_18px_40px_-16px_rgba(15,23,42,.45)] dark:bg-[#12163a]/95 dark:ring-white/10;
+             bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); transform: translate3d(0, 0, 0); -webkit-transform: translate3d(0, 0, 0); will-change: transform; backface-visibility: hidden; -webkit-backface-visibility: hidden; contain: layout style; overflow: visible; }
+    @supports ((-webkit-backdrop-filter: blur(1px)) or (backdrop-filter: blur(1px))) { .m-nav { @apply bg-white/85 dark:bg-[#12163a]/85; -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px); } }
+    .m-nav a { @apply flex flex-col items-center justify-center gap-0.5 h-16 min-w-0 text-[10.5px] leading-none font-bold whitespace-nowrap text-slate-500 dark:text-slate-400; -webkit-tap-highlight-color: transparent; }
+    .m-nav a svg { @apply w-[21px] h-[21px] shrink-0; }
     .m-nav a.on { @apply text-brand-600 dark:text-white; }
-    .m-nav .bubble { @apply -mt-9 grid place-items-center w-[60px] h-[60px] rounded-full text-white bg-linear-to-br from-brand-500 to-violet-600 ring-[6px] ring-canvas shadow-[0_14px_28px_-8px_rgba(124,58,237,.9)] dark:ring-canvas-dark; }
+    .m-nav .bubble { @apply -mt-9 grid place-items-center shrink-0 w-[60px] h-[60px] rounded-full text-white bg-linear-to-br from-brand-500 to-violet-600 ring-[6px] ring-canvas shadow-[0_14px_28px_-8px_rgba(124,58,237,.9)] dark:ring-canvas-dark; }
     .m-nav .bubble.gold { @apply text-navy-950 from-amber-200 to-amber-400 shadow-[0_14px_28px_-8px_rgba(251,191,36,.9)]; }
     .m-nav .bubble svg { @apply w-6 h-6; }
 }
@@ -284,3 +287,23 @@
 @media (display-mode: standalone) {
     .get-app-wrap { display: none !important; }
 }
+
+/* v6.1 ফোন: iPhone এ ইনপুটে চাপলে পেজ জুম হয়ে লেআউট ভাঙে — ১৬px এর কম ফন্টে Safari জুম করে, তাই ফোনে ১৬px */
+@media (max-width: 640px) {
+    input.input, select.input, textarea.input, .input { font-size: 16px; }
+}
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* নিচের বারের জন্য পেজের নিচে জায়গা (iPhone এর হোম-বার সহ) */
+.pb-mnav { padding-bottom: calc(6.5rem + env(safe-area-inset-bottom, 0px)); }
+@media (min-width: 1024px) { .pb-mnav { padding-bottom: 0; } }
+/* চেকআউটের নিচের "অর্ডার করুন" বার — ফোনে মেনুর উপরে, iPhone এর হোম-বার বাঁচিয়ে */
+.m-paybar { padding-bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); transform: translate3d(0, 0, 0); }
+
+/* v6.1 অন/অফ সুইচ: <input type="checkbox" class="toggle"> */
+input.toggle { -webkit-appearance: none; appearance: none; flex-shrink: 0; width: 44px; height: 26px; border-radius: 999px; background: #cbd5e1; position: relative; cursor: pointer; transition: background .2s; }
+input.toggle::after { content: ''; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 999px; background: #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); transition: transform .2s; }
+input.toggle:checked { background: linear-gradient(90deg, #4f46e5, #7c3aed); }
+input.toggle:checked::after { transform: translateX(18px); }
+input.toggle:focus-visible { outline: 2px solid #818cf8; outline-offset: 2px; }
+.dark input.toggle { background: #334155; }
+.dark input.toggle:checked { background: linear-gradient(90deg, #4f46e5, #7c3aed); }

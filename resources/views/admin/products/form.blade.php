@@ -10,10 +10,13 @@
 <form method="POST" enctype="multipart/form-data" action="{{ $product->exists ? route('admin.products.update', $product) : route('admin.products.store') }}"
       class="grid lg:grid-cols-[1fr_360px] gap-5 items-start"
       x-data="{ price: {{ (float) old('price', $product->price ?? 0) }}, disc: {{ (float) old('discount_percent', $product->discount_percent ?? 0) }}, cost: {{ (float) old('cost_price', $product->cost_price ?? 0) ?: "''" }},
-                aud: {{ Js::from(old('audience', $product->audience ?: 'all')) }}, cprice: {{ (float) old('customer_price', $product->customer_price ?? 0) ?: "''" }},
-                get base() { return this.aud === 'customer' && this.cprice > 0 ? this.cprice : this.price },
-                get sale() { return Math.round(this.base * (100 - Math.min(this.disc || 0, 100))) / 100 },
-                get csale() { return Math.round((this.cprice > 0 ? this.cprice : this.price) * (100 - Math.min(this.disc || 0, 100))) / 100 } }">
+                aud: {{ Js::from(old('audience', $product->audience ?: 'all')) }}, cprice: {{ (float) old('customer_price', $product->customer_price ?? 0) ?: "''" }}, sprice: {{ (float) old('shop_price', $product->shop_price ?? 0) ?: "''" }},
+                off(v) { return Math.round((v > 0 ? v : this.price) * (100 - Math.min(this.disc || 0, 100))) / 100 },
+                get base() { return this.aud === 'customer' ? (this.cprice > 0 ? this.cprice : this.price) : (this.sprice > 0 ? this.sprice : this.price) },
+                get sale() { return this.off(this.aud === 'customer' ? this.cprice : this.sprice) },
+                get ssale() { return this.off(this.sprice) },
+                get csale() { return this.off(this.cprice) },
+                fmt(v) { return Number(v || 0).toLocaleString('en-US', {minimumFractionDigits: 2}) } }">
     @csrf @if ($product->exists) @method('PUT') @endif
     <div class="space-y-5">
         <div class="card grid sm:grid-cols-2 gap-4">
@@ -59,7 +62,7 @@
                     <input type="file" name="images[]" accept="image/jpeg,image/png,image/webp" multiple class="sr-only" @change="pick($event)">
                 </label>
             </div>
-            <div class="mt-2 text-xs text-slate-500">{{ __('jpg/png/webp, প্রতিটা ৩ MB পর্যন্ত, একবারে ১০টা। ছবি অটো ছোট ও webp করে সেভ হয়।') }}</div>
+            <div class="mt-2 text-xs text-slate-500">{{ __('jpg/png/webp, যত বড়ই হোক — ব্রাউজারেই ছোট করে পাঠায়। একবারে ২০টা, পরে আরও যোগ করা যায়।') }}</div>
             @error('images')<div class="err">{{ $message }}</div>@enderror @error('images.*')<div class="err">{{ $message }}</div>@enderror
         </div>
     </div>
@@ -68,7 +71,8 @@
     <div class="space-y-5 lg:sticky lg:top-24">
         <div class="card space-y-4">
             <div class="card-title">{{ __('দাম ও ছাড়') }}</div>
-            <div><label class="label">{{ __('দাম (৳) *') }}</label><input type="number" step="0.01" min="0" name="price" x-model.number="price" class="input" required></div>
+            <div><label class="label">{{ __('দাম — সবার জন্য (৳) *') }}</label><input type="number" step="0.01" min="0" name="price" x-model.number="price" class="input" required>
+                <div class="mt-1 text-xs text-slate-500">{{ __('দোকানদার বা সাধারণ কাস্টমারের আলাদা দাম না দিলে সবাই এই দামে কিনবে।') }}</div></div>
             <div><label class="label">{{ __('ছাড় (%)') }}</label>
                 <div class="relative"><input type="number" step="0.01" min="0" max="90" name="discount_percent" x-model.number="disc" class="input pr-10!"><span class="absolute right-3.5 top-1/2 -translate-y-1/2 text-slate-400 font-bold">%</span></div>
                 <div class="mt-2 flex flex-wrap gap-1.5">@foreach ([0, 5, 10, 15, 20, 25] as $d)<button type="button" class="badge bg-slate-100 text-slate-600 hover:bg-brand-50 hover:text-brand-700 dark:bg-white/5 dark:text-slate-300" @click="disc = {{ $d }}">{{ $d }}%</button>@endforeach</div>
@@ -83,18 +87,26 @@
                     @endforeach
                 </div>
                 @error('audience')<div class="err">{{ $message }}</div>@enderror</div>
-            <div x-show="aud !== 'shop'"><label class="label">{{ __('সাধারণ কাস্টমারের দাম (৳)') }}</label>
-                <input type="number" step="0.01" min="0" name="customer_price" x-model.number="cprice" class="input" placeholder="{{ __('ফাঁকা = দোকানদারের দামই') }}">
-                <div class="mt-1 text-xs text-slate-500">{{ __('সাধারণ কাস্টমার এই দামে কিনবে (ছাড় % এর উপরও প্রযোজ্য)। ফাঁকা রাখলে দোকানদারের দাম।') }}</div>
-                @error('customer_price')<div class="err">{{ $message }}</div>@enderror</div>
-            <div class="rounded-2xl p-4 bg-linear-to-br from-brand-600 to-violet-600 text-white">
-                <div class="text-xs text-white/75" x-text="aud === 'customer' ? {{ Js::from(__('সাধারণ কাস্টমার যে দামে কিনবে')) }} : {{ Js::from(__('দোকানদার যে দামে কিনবে')) }}"></div>
-                <div class="mt-1 flex items-baseline gap-2">
-                    <span class="text-2xl font-extrabold">৳<span x-text="sale.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></span>
-                    <s class="text-sm text-white/60" x-show="disc > 0">৳<span x-text="base.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></s>
-                    <span class="badge bg-white text-rose-600" x-show="disc > 0" x-text="'-' + disc + '%'"></span>
+            {{-- v6.1: তিন দাম — সবার / দোকানদারের / সাধারণ কাস্টমারের --}}
+            <div class="grid grid-cols-2 gap-2">
+                <div x-show="aud !== 'customer'"><label class="label">{{ __('দোকানদারের দাম (৳)') }}</label>
+                    <input type="number" step="0.01" min="0" name="shop_price" x-model.number="sprice" class="input" placeholder="{{ __('ফাঁকা = সবার দাম') }}">
+                    @error('shop_price')<div class="err">{{ $message }}</div>@enderror</div>
+                <div x-show="aud !== 'shop'"><label class="label">{{ __('সাধারণ কাস্টমারের দাম (৳)') }}</label>
+                    <input type="number" step="0.01" min="0" name="customer_price" x-model.number="cprice" class="input" placeholder="{{ __('ফাঁকা = সবার দাম') }}">
+                    @error('customer_price')<div class="err">{{ $message }}</div>@enderror</div>
+            </div>
+            <div class="text-xs text-slate-500">{{ __('ছাড় % তিন দামের উপরই খাটবে। ফাঁকা রাখলে "সবার দাম"।') }}</div>
+            <div class="rounded-2xl p-4 bg-linear-to-br from-brand-600 to-violet-600 text-white space-y-2">
+                <div class="text-xs text-white/75">{{ __('কে কত দামে কিনবে') }} <span x-show="disc > 0" class="badge bg-white text-rose-600 ml-1" x-text="'-' + disc + '%'"></span></div>
+                <div class="flex items-baseline justify-between gap-2" x-show="aud !== 'customer'">
+                    <span class="text-sm text-white/85">{{ __('দোকানদার') }}</span>
+                    <span><b class="text-xl font-extrabold">৳<span x-text="fmt(ssale)"></span></b> <s class="text-xs text-white/60" x-show="disc > 0">৳<span x-text="fmt(sprice > 0 ? sprice : price)"></span></s></span>
                 </div>
-                <div class="mt-2 text-xs text-white/85" x-show="aud === 'all' && cprice > 0">{{ __('সাধারণ কাস্টমার') }}: <b>৳<span x-text="csale.toLocaleString('en-US', {minimumFractionDigits: 2})"></span></b></div>
+                <div class="flex items-baseline justify-between gap-2" x-show="aud !== 'shop'">
+                    <span class="text-sm text-white/85">{{ __('সাধারণ কাস্টমার') }}</span>
+                    <span><b class="text-xl font-extrabold">৳<span x-text="fmt(csale)"></span></b> <s class="text-xs text-white/60" x-show="disc > 0">৳<span x-text="fmt(cprice > 0 ? cprice : price)"></span></s></span>
+                </div>
             </div>
         </div>
         {{-- কেনা দাম ও প্রথম স্টক (v4.1): নতুন প্রোডাক্টে স্টক দিলে সাথে সাথে স্টক ইন + ক্রয় হিসাবে ওঠে --}}
@@ -111,7 +123,14 @@
                     <div><label class="label">{{ __('সাপ্লায়ার') }}</label><input name="supplier" value="{{ old('supplier') }}" class="input" maxlength="150"></div>
                     <div><label class="label">{{ __('চালান / মেমো নং') }}</label><input name="invoice_no" value="{{ old('invoice_no') }}" class="input" maxlength="80"></div>
                 </div>
+                @if (count($shops ?? []) > 1)
+                    <label class="flex items-start gap-2 text-sm font-semibold"><input type="checkbox" name="stock_all_shops" value="1" class="check mt-0.5" @checked(old('stock_all_shops', true))>
+                        <span>{{ __('সব শপে এই পরিমাণ স্টক দিন') }} <span class="block text-xs font-normal text-slate-500">{{ __('"সারা বাংলাদেশ" প্রোডাক্ট সব এলাকার দোকানদার/কাস্টমার দেখবে ও কিনতে পারবে।') }}</span></span></label>
+                @endif
                 <p class="text-xs text-slate-500">{{ __('পরিমাণ দিলে প্রোডাক্টটা সাথে সাথে শপের স্টকে যোগ হবে এবং ক্রয় হিসাবে উঠবে। পরে আরও কিনলে "ক্রয় হিসাব" পেজ থেকে যোগ করুন।') }}</p>
+            @else
+                <div><label class="label">{{ __('সব শপে স্টক যোগ করুন (পরিমাণ)') }}</label><input type="number" min="1" name="add_qty_all" value="{{ old('add_qty_all') }}" class="input" placeholder="{{ __('ফাঁকা = কিছু যোগ হবে না') }}">
+                    <p class="text-xs text-slate-500 mt-1">{{ __('এখানে পরিমাণ দিলে আপনার সব শপে (:n টা) এই পরিমাণ স্টক যোগ হবে।', ['n' => count($shops ?? [])]) }}</p></div>
             @endunless
         </div>
         {{-- v5.0: কোন সাপ্লায়ার মাল দেয় (অর্ডার হলে তার কাছে সাপ্লাই অর্ডার যায়) + কোন এলাকায় বিক্রি হবে --}}

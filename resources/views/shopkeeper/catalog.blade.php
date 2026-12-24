@@ -1,4 +1,4 @@
-{{-- প্রোডাক্ট ক্যাটালগ: শুধু নিজের শপে স্টক আছে এমন প্রোডাক্ট। সার্চ + ক্যাটাগরি ফিল্টার + পেজিনেশন --}}
+{{-- প্রোডাক্ট ক্যাটালগ (v6.1): এই ক্রেতার জন্য সব প্রোডাক্ট (স্টক থাকা গুলো আগে; শপে স্টক না থাকলে "স্টক শেষ")। সার্চ + ক্যাটাগরি + পেজিনেশন --}}
 @extends('layouts.shop')
 @section('title', __('প্রোডাক্ট'))
 @section('content')
@@ -33,36 +33,25 @@
     <div class="card text-center text-slate-600">{{ __('আপনার এলাকার কোনো শপ নির্ধারিত নেই। অফিসে যোগাযোগ করুন।') }}</div>
 @endunless
 
-<div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5 gap-4">
+@php
+    $gridCols = ['small' => 'grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-5 2xl:grid-cols-6', 'large' => 'grid-cols-1 min-[420px]:grid-cols-2 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4'][\App\Models\Setting::get('product_card_size', 'medium')] ?? 'grid-cols-2 md:grid-cols-3 xl:grid-cols-4 2xl:grid-cols-5';
+@endphp
+<div class="grid {{ $gridCols }} gap-3 sm:gap-4">
     @forelse ($products as $p)
         @php $stock = (int) $p->stocks->first()?->available(); @endphp
         @php $urls = $p->imageUrls(); $off = $p->discountBadge(); $orig = $p->originalPrice(); @endphp
         <div class="card p-3! flex flex-col group relative hover:shadow-[0_18px_40px_-18px_rgba(79,70,229,.45)] hover:-translate-y-1 transition duration-300">
-            <div class="relative aspect-square rounded-2xl mb-3 overflow-hidden bg-linear-to-br from-slate-50 to-brand-50/60 dark:from-white/[.03] dark:to-brand-500/10 select-none"
-                 x-data="productGallery({{ count($urls) }})" @mouseenter="enter" @mouseleave="leave" @mousemove="move" @touchstart.passive="ts" @touchend="te">
-                @if (count($urls))
-                    <div class="flex h-full transition-transform duration-500 ease-out" :style="`transform: translateX(-${i * 100}%)`">
-                        @foreach ($urls as $k => $u)
-                            <img src="{{ $u }}" alt="{{ $p->name }}" class="w-full h-full shrink-0 object-cover group-hover:scale-[1.04] transition duration-500" loading="lazy" draggable="false">
-                        @endforeach
-                    </div>
-                @else
-                    <div class="h-full grid place-items-center"><span class="icon-tile tile-{{ $p->category?->colorName() ?? 'indigo' }} w-16! h-16! rounded-2xl!"><x-icon :name="$p->category?->iconName() ?? 'package'" class="w-8! h-8!" /></span></div>
-                @endif
-                <div class="pointer-events-none absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-black/35 to-transparent opacity-0 group-hover:opacity-100 transition"></div>
+            <x-product-gallery :urls="$urls" :alt="$p->name" class="mb-3">
+                <x-slot:icon><span class="icon-tile tile-{{ $p->category?->colorName() ?? 'indigo' }} w-16! h-16! rounded-2xl!"><x-icon :name="$p->category?->iconName() ?? 'package'" class="w-8! h-8!" /></span></x-slot:icon>
                 <div class="absolute top-2 inset-x-2 flex flex-wrap items-start justify-between gap-1 pointer-events-none">
-                    <span class="badge backdrop-blur {{ $stock > 10 ? 'bg-emerald-500/90' : 'bg-amber-500/90' }} text-white">{{ __('স্টক:') }} {{ $stock }}</span>
+                    @if ($stock > 0)
+                        <span class="badge backdrop-blur {{ $stock > 10 ? 'bg-emerald-500/90' : 'bg-amber-500/90' }} text-white">{{ __('স্টক:') }} {{ $stock }}</span>
+                    @else
+                        <span class="badge backdrop-blur bg-slate-700/85 text-white">{{ __('স্টক শেষ') }}</span>
+                    @endif
                     @if ($off)<span class="inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-extrabold text-white bg-linear-to-r from-rose-500 to-orange-500 shadow-lg shadow-rose-500/30"><x-icon name="tag" class="w-3 h-3" /> -{{ $off }}%</span>@endif
                 </div>
-                @if (count($urls) > 1)
-                    <div class="absolute bottom-2 inset-x-0 flex justify-center gap-1.5">
-                        @foreach ($urls as $k => $u)
-                            <button type="button" @click.stop="go({{ $k }})" class="h-1.5 rounded-full transition-all duration-300" :class="i === {{ $k }} ? 'w-5 bg-white' : 'w-1.5 bg-white/60'" aria-label="{{ __('ছবি') }} {{ $k + 1 }}"></button>
-                        @endforeach
-                    </div>
-                    <span class="absolute bottom-2 right-2 inline-flex items-center gap-1 rounded-full bg-black/45 px-1.5 py-0.5 text-[10px] font-bold text-white"><x-icon name="images" class="w-3 h-3" /> {{ count($urls) }}</span>
-                @endif
-            </div>
+            </x-product-gallery>
             <div class="text-[11px] font-semibold uppercase tracking-wide text-brand-600/80 dark:text-brand-300/80">{{ $p->category?->name }}</div>
             <div class="font-bold text-sm leading-snug text-slate-900 dark:text-white line-clamp-2 min-h-[2.5em]">{{ $p->name }}</div>
             @php $moq = max(1, (int) $p->min_order_qty); @endphp
@@ -73,6 +62,9 @@
                 @if ($off)<span class="w-full text-[11px] font-semibold text-emerald-600">{{ __('সাশ্রয়:') }} <x-money :amount="\App\Support\Money::sub($orig, $p->salePrice())" /></span>@endif
             </div>
             @if ($moq > 1)<div class="-mt-2 mb-2 text-[11px] text-amber-600">{{ __('সর্বনিম্ন অর্ডার: :qty', ['qty' => $moq]) }}</div>@endif
+            @if ($stock <= 0)
+            <div class="mt-auto rounded-xl bg-slate-100 dark:bg-white/5 text-slate-500 dark:text-slate-400 text-center text-xs font-bold py-2.5">{{ __('আপনার শপে স্টক শেষ — শীঘ্রই আসছে') }}</div>
+            @else
             <div class="mt-auto space-y-1.5" x-data="{ q: {{ $moq }} }">
                 <div class="flex gap-1">
                     <div class="inline-flex items-center rounded-xl border border-slate-200 dark:border-white/10 overflow-hidden shrink-0">
@@ -94,6 +86,7 @@
                     </form>
                 @endfeature
             </div>
+            @endif
         </div>
     @empty
         <div class="col-span-full card text-center py-14">

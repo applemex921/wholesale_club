@@ -24,6 +24,8 @@ class CartController extends Controller
     {
         $data = $request->validate(['product_id' => ['required', 'integer'], 'qty' => ['required', 'integer', 'min:1', 'max:100000']]);
         $this->cart->add($request->user(), $data['product_id'], $data['qty']);
+        $p = \App\Models\Product::find($data['product_id']);
+        \App\Support\Seo::event('AddToCart', ['value' => $p ? (float) $p->salePrice() * $data['qty'] : 0, 'currency' => 'BDT', 'content_ids' => [(string) $data['product_id']], 'content_type' => 'product']);
 
         return back()->with('success', __('কার্টে যোগ হয়েছে।'));
     }
