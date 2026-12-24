@@ -217,7 +217,7 @@ class V60FeaturesTest extends TestCase
         $this->assertStringContainsString('ফিল্ড অফিসার', app(CreditService::class)->eligibility($cust->fresh())['reason']);
         $this->actingAs($cust)->get('/credit')->assertOk()->assertSee('ফিল্ড অফিসার শীঘ্রই');
         // দুবার জমা নয়
-        $this->actingAs($cust)->post('/credit/nid', ['nid_no' => '1234567890', 'nid_front' => UploadedFile::fake()->image('f.jpg')])->assertSessionHas('error');
+        $this->actingAs($cust)->post('/credit/nid', ['nid_no' => '1234567890', 'nid_front' => UploadedFile::fake()->image('f.jpg'), 'nid_back' => UploadedFile::fake()->image('b.jpg')])->assertSessionHas('error');
 
         // অফিসার: যাচাই পেজে NID নম্বর + ছবি দেখেন
         $this->actingAs($officer)->get('/admin/field/verifications/' . $fv->id)->assertOk()->assertSee('1234567890')->assertSee('গ্রাহকের জমা দেওয়া NID');
@@ -262,7 +262,7 @@ class V60FeaturesTest extends TestCase
     {
         Setting::set('credit_requires_field_verification', '0');
         $cust = $this->buyer('01944444444', 'customer');
-        $this->actingAs($cust)->post('/credit/nid', ['nid_no' => '1234567890', 'nid_front' => UploadedFile::fake()->image('f.jpg')])->assertSessionHas('success');
+        $this->actingAs($cust)->post('/credit/nid', ['nid_no' => '1234567890', 'nid_front' => UploadedFile::fake()->image('f.jpg'), 'nid_back' => UploadedFile::fake()->image('b.jpg')])->assertSessionHas('success');
         $this->assertSame(0, \App\Models\FieldVerification::count());
         $kyc = KycRequest::firstOrFail();
         $this->actingAs($this->admin)->get('/admin/kyc')->assertOk()->assertSee($cust->phone);
@@ -279,9 +279,9 @@ class V60FeaturesTest extends TestCase
         $sk = $this->buyer('01955555555', 'shop');
         $other = $this->buyer('01966666666', 'shop');
         $this->actingAs($sk)->post('/credit/apply', ['requested_limit' => 5000])->assertSessionHas('error'); // আগে NID
-        $this->actingAs($sk)->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => UploadedFile::fake()->image('f.jpg')])->assertSessionHas('success');
+        $this->actingAs($sk)->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => UploadedFile::fake()->image('f.jpg'), 'nid_back' => UploadedFile::fake()->image('b.jpg')])->assertSessionHas('success');
         // একই NID অন্য অ্যাকাউন্টে নয়
-        $this->actingAs($other)->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => UploadedFile::fake()->image('f.jpg')])->assertSessionHas('error');
+        $this->actingAs($other)->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => UploadedFile::fake()->image('f.jpg'), 'nid_back' => UploadedFile::fake()->image('b.jpg')])->assertSessionHas('error');
         $this->assertSame(1, \App\Models\FieldVerification::where('shopkeeper_id', $sk->id)->whereIn('status', \App\Models\FieldVerification::OPEN)->count());
 
         $kyc = KycRequest::where('user_id', $sk->id)->firstOrFail();
@@ -290,7 +290,7 @@ class V60FeaturesTest extends TestCase
         $this->assertSame(0, \App\Models\FieldVerification::where('shopkeeper_id', $sk->id)->whereIn('status', \App\Models\FieldVerification::OPEN)->count());
         $this->actingAs($sk)->get('/credit')->assertOk()->assertSee('ঝাপসা');
 
-        $this->actingAs($sk)->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => UploadedFile::fake()->image('f2.jpg')])->assertSessionHas('success');
+        $this->actingAs($sk)->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => UploadedFile::fake()->image('f2.jpg'), 'nid_back' => UploadedFile::fake()->image('b.jpg')])->assertSessionHas('success');
         $this->assertSame(1, \App\Models\FieldVerification::where('shopkeeper_id', $sk->id)->whereIn('status', \App\Models\FieldVerification::OPEN)->count());
         // ফিল্ড যাচাই বাতিল হলে NID আবেদনও বাতিল
         $fv = \App\Models\FieldVerification::where('shopkeeper_id', $sk->id)->latest('id')->first();

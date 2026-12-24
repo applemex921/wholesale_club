@@ -43,13 +43,26 @@ class CreditController extends Controller
     /** v6.0: NID জমা (ক্রেডিট ব্যালেন্সের আবেদন) → ফিল্ড অফিসার পরিদর্শনে যাচাই → অ্যাডমিন লিমিট দিলে চালু */
     public function submitNid(Request $request, \App\Services\KycService $kyc, FieldVerificationService $field)
     {
+        // v6.1: যেকোনো ছবি (ফোনের ক্যামেরা/গ্যালারি, HEIC সহ), বড় হলেও — সার্ভারে ছোট করে রাখা হয়
+        $img = ['file', 'mimes:jpg,jpeg,png,webp,heic,heif,gif,bmp', 'max:20480'];
         $data = $request->validate([
-            'nid_no' => ['required', 'string', 'max:20'],
-            'nid_front' => ['required', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . config('wholesale.max_image_kb')],
-            'nid_back' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . config('wholesale.max_image_kb')],
-            'selfie' => ['nullable', 'image', 'mimes:jpg,jpeg,png,webp', 'max:' . config('wholesale.max_image_kb')],
-            'requested_limit' => ['nullable', 'numeric', Rule::in($field->limitOptions())],
+            'nid_no' => ['required', 'string', 'max:25'],
+            'nid_front' => array_merge(['required'], $img),
+            'nid_back' => array_merge(['required'], $img),
+            'selfie' => array_merge(['nullable'], $img),
+            'requested_limit' => ['nullable', 'numeric'],
+        ], [
+            'nid_no.required' => __('NID নম্বর লিখুন।'),
+            'nid_front.required' => __('NID কার্ডের সামনের ছবি দিন।'),
+            'nid_back.required' => __('NID কার্ডের পেছনের ছবি দিন।'),
+            '*.uploaded' => __('ছবিটা আপলোড হয়নি (অনেক বড় বা নেট সমস্যা)। আবার ছবি বাছাই করে জমা দিন।'),
+            '*.mimes' => __('শুধু ছবি দিন (jpg, png, webp, heic)।'),
+            '*.max' => __('ছবিটা ২০ MB এর বেশি। অন্য ছবি দিন।'),
         ]);
+        // তালিকার বাইরের পরিমাণ এলে এরর না দেখিয়ে "অ্যাডমিন ঠিক করবেন"
+        if (! empty($data['requested_limit']) && ! in_array((float) $data['requested_limit'], array_map('floatval', $field->limitOptions()), true)) {
+            $data['requested_limit'] = null;
+        }
         $kyc->submit($request->user(), $data['nid_no'], $request->file('nid_front'), $request->file('nid_back'), $request->file('selfie'), $data['requested_limit'] ?? null);
 
         return back()->with('success', $kyc->needsField($request->user())

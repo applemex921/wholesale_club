@@ -351,4 +351,55 @@ class V61FeaturesTest extends TestCase
         $this->post('/verify-otp', ['code' => $m[1]])->assertRedirect(route('dashboard'));
         $this->assertSame('0.00', (string) User::where('phone', '01911110002')->value('wallet_balance'));
     }
+
+    public function test_easy_nid_submit_any_photo_and_same_nid_refused(): void
+    {
+        Storage::fake('local');
+        $a = $this->buyer('01911110011', 'customer');
+        // বড় ছবি (৫০০০px), PNG আর HEIC — সবই নেয়; লিমিট তালিকার বাইরে হলেও এরর নয়
+        $heic = \Illuminate\Http\UploadedFile::fake()->create('back.heic', 900, 'image/heic');
+        $this->actingAs($a)->post('/credit/nid', ['nid_no' => '১৯৯০ ১২৩৪ ৫৬৭৮৯', 'nid_front' => \Illuminate\Http\UploadedFile::fake()->image('front.png', 5000, 3000),
+            'nid_back' => $heic, 'requested_limit' => 777])->assertSessionHasNoErrors()->assertSessionHas('success');
+        $k = \App\Models\KycRequest::where('user_id', $a->id)->firstOrFail();
+        $this->assertSame('1990123456789', $k->nid_no);
+        $this->assertStringEndsWith('.jpg', $k->nid_front_path);
+        $size = getimagesizefromstring(Storage::disk('local')->get($k->nid_front_path));
+        $this->assertLessThanOrEqual(1600, max($size[0], $size[1])); // সার্ভারে ছোট করা
+        $this->assertTrue(Storage::disk('local')->exists($k->nid_back_path)); // HEIC পড়া না গেলেও রেখে দেয়
+        $this->assertNull($k->requested_limit);
+
+        // পেছনের ছবি ছাড়া হবে না, বাংলায় বলে
+        $b = $this->buyer('01911110012', 'customer');
+        $this->actingAs($b)->post('/credit/nid', ['nid_no' => '1990123456780', 'nid_front' => \Illuminate\Http\UploadedFile::fake()->image('f.jpg')])->assertSessionHasErrors('nid_back');
+        // একই NID অন্য অ্যাকাউন্টে দ্বিতীয়বার → এরর
+        $this->post('/credit/nid', ['nid_no' => '1990123456789', 'nid_front' => \Illuminate\Http\UploadedFile::fake()->image('f.jpg'), 'nid_back' => \Illuminate\Http\UploadedFile::fake()->image('b.jpg')])
+            ->assertSessionHas('error');
+        $this->assertFalse(\App\Models\KycRequest::where('user_id', $b->id)->exists());
+        $this->get('/credit')->assertOk()->assertSee('NID পেছনে *');
+    }
+
+    public function test_shopkeeper_pending_after_otp_customer_approved(): void
+    {
+        $this->get('/locale/country/1');
+        $this->post('/register', $this->regData(['account_type' => 'shop', 'business_name' => 'Dokan', 'phone' => '01812340021']))->assertRedirect(route('otp.show'));
+        preg_match('/(\d{6})/', SmsLog::where('phone', '01812340021')->latest('id')->value('message'), $m);
+        $this->post('/verify-otp', ['code' => $m[1]])->assertRedirect(route('dashboard'));
+        $shop = User::where('phone', '01812340021')->firstOrFail();
+        $this->assertSame('pending', $shop->profile->verification_status);
+        $this->get('/dashboard')->assertOk()->assertSee('আপনার অ্যাকাউন্ট এখনো যাচাই হয়নি।');
+
+        $this->actingAs($this->admin)->get('/admin/shopkeepers?status=pending')->assertOk()->assertSee('01812340021');
+        $this->post("/admin/shopkeepers/{$shop->id}/approve")->assertSessionHas('success');
+        $this->actingAs($shop->fresh())->get('/dashboard')->assertOk()->assertDontSee('এখনো যাচাই হয়নি')->assertSee('আপনার অ্যাকাউন্ট যাচাই হয়েছে।');
+
+        auth()->logout();
+        $this->flushSession();
+        $this->get('/locale/country/1');
+        $this->post('/register', $this->regData(['phone' => '01812340022']))->assertRedirect(route('otp.show'));
+        preg_match('/(\d{6})/', SmsLog::where('phone', '01812340022')->latest('id')->value('message'), $m);
+        $this->post('/verify-otp', ['code' => $m[1]])->assertRedirect(route('dashboard'));
+        $cust = User::where('phone', '01812340022')->firstOrFail();
+        $this->assertSame('approved', $cust->profile->verification_status);
+        $this->get('/dashboard')->assertOk()->assertDontSee('এখনো যাচাই হয়নি');
+    }
 }

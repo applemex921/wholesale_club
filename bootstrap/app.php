@@ -91,6 +91,16 @@ return Application::configure(basePath: dirname(__DIR__))
                 ->with('error', __('পেজটা অনেকক্ষণ খোলা ছিল, তাই নিরাপত্তার জন্য আবার চাপতে হবে। এখন আবার চেষ্টা করুন।'));
         });
 
+        // v6.1: হোস্টের post_max_size এর চেয়ে বড় ফর্ম (যেমন অনেক বড় ছবি) — এরর পেজের বদলে আগের পেজে বাংলা মেসেজ
+        $exceptions->render(function (\Illuminate\Http\Exceptions\PostTooLargeException $e, $request) {
+            $msg = __('ছবিগুলো একসাথে অনেক বড় হয়ে গেছে। একটু ছোট ছবি দিয়ে আবার জমা দিন।');
+            if ($request->expectsJson()) {
+                return response()->json(['message' => $msg], 413);
+            }
+
+            return redirect()->to(url()->previous() ?: '/')->with('error', $msg);
+        });
+
         // বিজনেস রুল ভাঙলে আগের পেজে ফেরত গিয়ে লাল মেসেজ দেখাবে
         $exceptions->render(function (BusinessException $e, $request) {
             if ($request->expectsJson()) {

@@ -55,6 +55,37 @@ window.wcShrinkFile = async (file, max = 1600) => {
     return new File([blob], (file.name || 'photo').replace(/\.[^.]+$/, '') + '.jpg', { type: 'image/jpeg' });
 };
 
+/**
+ * v6.1 NID জমা (ক্রেডিট পেজ): ফোনের বড় ছবি (৫–১৫ MB) ব্রাউজারেই ছোট JPEG বানিয়ে পাঠায়,
+ * তাই হোস্টের আপলোড লিমিটে আটকায় না, তাড়াতাড়ি যায়। ছোট করা না গেলে আসল ছবিটাই যায়।
+ */
+Alpine.data('nidForm', () => ({
+    f: null, b: null, s: null, busy: 0, sending: false,
+    async pick(e, k) {
+        const input = e.target;
+        const file = input.files && input.files[0];
+        this[k] = null;
+        if (!file) return;
+        this.busy++;
+        try {
+            let out = file;
+            if (file.size > 700 * 1024 || !/jpe?g|png|webp/i.test(file.type)) {
+                try { out = await window.wcShrinkFile(file, 1600); } catch (err) { out = file; }
+            }
+            if (out !== file && window.DataTransfer) {
+                const dt = new DataTransfer();
+                dt.items.add(out);
+                input.files = dt.files;
+            }
+            this[k] = URL.createObjectURL(out);
+        } finally { this.busy--; }
+    },
+    submit(e) {
+        if (this.busy) { e.preventDefault(); setTimeout(() => this.$el.requestSubmit(), 400); return; }
+        this.sending = true;
+    },
+}));
+
 Alpine.data('locationPicker', (initial = {}) => ({
     division: initial.division || '',
     district: initial.district || '',

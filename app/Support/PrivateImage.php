@@ -39,7 +39,25 @@ class PrivateImage
 
     public static function fromUpload(UploadedFile $file, string $folder): string
     {
-        return $file->storeAs($folder, Str::uuid() . '.' . $file->extension(), 'local');
+        return $file->storeAs($folder, Str::uuid() . '.' . ($file->extension() ?: 'jpg'), 'local');
+    }
+
+    /**
+     * v6.1: ফোনের যেকোনো ছবি (বড়, ঘোরানো, PNG/WebP...) → সর্বোচ্চ ১৬০০px JPEG, ঠিক দিকে ঘোরানো।
+     * সার্ভার ছবিটা পড়তে না পারলে (যেমন HEIC) আসল ফাইলটাই রেখে দেয় — কখনো আটকায় না।
+     */
+    public static function fromUploadImage(UploadedFile $file, string $folder, int $max = 1600): string
+    {
+        try {
+            $img = \Intervention\Image\Laravel\Facades\Image::read($file->getRealPath());
+            $img->orient()->scaleDown($max, $max);
+            $path = $folder . '/' . Str::uuid() . '.jpg';
+            Storage::disk('local')->put($path, (string) $img->toJpeg(85));
+
+            return $path;
+        } catch (\Throwable $e) {
+            return self::fromUpload($file, $folder);
+        }
     }
 
     public static function delete(?string ...$paths): void

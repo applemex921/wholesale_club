@@ -58,16 +58,18 @@ class KycService
             throw new BusinessException(__('NID নম্বর ১০, ১৩ বা ১৭ সংখ্যার হতে হবে।'));
         }
         $hash = ShopkeeperProfile::nidHash($nid);
-        $used = ShopkeeperProfile::where('nid_hash', $hash)->where('user_id', '!=', $user->id)->exists()
-            || KycRequest::where('nid_hash', $hash)->where('user_id', '!=', $user->id)->whereIn('status', ['pending', 'approved'])->exists();
+        // v6.1: একই NID দুইবার নেওয়া হয় না (অন্য অ্যাকাউন্টে আগে জমা বা যাচাই হয়ে থাকলে)। মুছে ফেলা অ্যাকাউন্টের NID আবার ব্যবহার করা যায়।
+        $live = fn ($q) => $q->whereIn('user_id', User::query()->select('id'));
+        $used = ShopkeeperProfile::where('nid_hash', $hash)->where('user_id', '!=', $user->id)->where($live)->exists()
+            || KycRequest::where('nid_hash', $hash)->where('user_id', '!=', $user->id)->whereIn('status', ['pending', 'approved'])->where($live)->exists();
         if ($used) {
-            throw new BusinessException(__('এই NID দিয়ে আগেই অন্য একটি অ্যাকাউন্ট খোলা হয়েছে।'));
+            throw new BusinessException(__('এই NID কার্ড আগেই অন্য একটি অ্যাকাউন্টে দেওয়া হয়েছে। একই NID দুইবার দেওয়া যায় না।'));
         }
 
-        $paths = [PrivateImage::fromUpload($front, 'kyc/nid')];
+        $paths = [PrivateImage::fromUploadImage($front, 'kyc/nid')];
         try {
-            $paths[] = $back ? PrivateImage::fromUpload($back, 'kyc/nid') : null;
-            $paths[] = $selfie ? PrivateImage::fromUpload($selfie, 'kyc/selfie') : null;
+            $paths[] = $back ? PrivateImage::fromUploadImage($back, 'kyc/nid') : null;
+            $paths[] = $selfie ? PrivateImage::fromUploadImage($selfie, 'kyc/selfie') : null;
             $kyc = KycRequest::create([
                 'user_id' => $user->id, 'nid_no' => $nid, 'nid_hash' => $hash,
                 'nid_front_path' => $paths[0], 'nid_back_path' => $paths[1], 'selfie_path' => $paths[2],

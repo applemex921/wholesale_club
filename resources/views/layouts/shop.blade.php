@@ -118,9 +118,16 @@
                     @if ($u->profile->verification_status === 'rejected')
                         {{ __('আপনার অ্যাকাউন্ট অনুমোদন হয়নি। কারণ:') }} {{ $u->profile->rejection_reason }}। {{ __('অফিসে যোগাযোগ করুন।') }}
                     @else
-                        {{ __('আপনার অ্যাকাউন্ট যাচাইয়ের অপেক্ষায়। অনুমোদনের পর ক্রেডিটে কিনতে পারবেন।') }}
+                        <b>{{ __('আপনার অ্যাকাউন্ট এখনো যাচাই হয়নি।') }}</b> {{ __('অ্যাডমিন যাচাই করে অনুমোদন দিলে এখানে জানিয়ে দেওয়া হবে, SMS ও যাবে।') }}
                     @endif
                 </div>
+            </div>
+        @elseif ($u->profile && ! $u->isCustomer() && $u->profile->verified_at?->gt(now()->subDays(7)) && $u->profile->verified_by)
+            {{-- v6.1: অ্যাডমিন দোকানদারের অ্যাকাউন্ট অনুমোদন দেওয়ার পর ৭ দিন উপরে সবুজ লেখা --}}
+            <div class="alert alert-success" x-data="{ open: localStorage.getItem('wc-verified-seen-{{ $u->id }}') !== '1' }" x-show="open">
+                <x-icon name="badge-check" class="w-5 h-5 mt-px" />
+                <div class="flex-1"><b>{{ __('আপনার অ্যাকাউন্ট যাচাই হয়েছে।') }}</b> {{ __('এখন সব সুবিধা ব্যবহার করতে পারবেন।') }}</div>
+                <button type="button" class="text-xs font-semibold opacity-70 hover:opacity-100" @click="open = false; localStorage.setItem('wc-verified-seen-{{ $u->id }}', '1')">✕</button>
             </div>
         @endif
 

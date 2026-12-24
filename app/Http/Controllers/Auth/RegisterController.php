@@ -73,7 +73,7 @@ class RegisterController extends Controller
             $user = $this->createAccount($pending);
             $this->loginNew($request, $user);
 
-            return redirect()->route('dashboard')->with('success', __('স্বাগতম! আপনার অ্যাকাউন্ট চালু হয়েছে। এখনই কেনাকাটা শুরু করুন।'));
+            return redirect()->route('dashboard')->with('success', $this->welcomeText($user));
         }
         $request->session()->put(['pending_reg' => encrypt($pending), 'otp_phone' => $data['phone'], 'otp_purpose' => 'register']);
         try {
@@ -120,9 +120,10 @@ class RegisterController extends Controller
                 'district_id' => $data['district_id'],
                 'upazila_id' => $data['upazila_id'],
                 'shop_id' => $p['shop_id'],
-                // অ্যাকাউন্ট সাথে সাথে চালু (মেইন ব্যালেন্স/অনলাইনে কেনা যাবে); ক্রেডিট/কিস্তি শুধু NID + অ্যাডমিন অনুমোদনের পর
-                'verification_status' => 'approved',
-                'verified_at' => now(),
+                // v6.1 (Fahim): সাধারণ কাস্টমার OTP দিলেই অনুমোদিত, কেনাকাটা করতে পারবে।
+                //   দোকানদার OTP দিলে অ্যাডমিন প্যানেলে "যাচাইয়ের অপেক্ষায়" যায়; অ্যাডমিন অনুমোদন দিলে "যাচাই হয়েছে"।
+                'verification_status' => $isCustomer ? 'approved' : 'pending',
+                'verified_at' => $isCustomer ? now() : null,
                 'terms_accepted_at' => now(),
                 'terms_version' => Setting::get('terms_version'),
             ]);
@@ -134,6 +135,13 @@ class RegisterController extends Controller
         \App\Support\Seo::event('CompleteRegistration', ['content_name' => $isCustomer ? 'customer' : 'shop', 'status' => true]);
 
         return $user;
+    }
+
+    private function welcomeText(User $user): string
+    {
+        return $user->profile?->isApproved()
+            ? __('স্বাগতম! আপনার অ্যাকাউন্ট চালু হয়েছে। এখনই কেনাকাটা শুরু করুন।')
+            : __('স্বাগতম! আপনার অ্যাকাউন্ট তৈরি হয়েছে। অ্যাডমিন যাচাই করে অনুমোদন দিলে জানিয়ে দেওয়া হবে।');
     }
 
     private function loginNew(Request $request, User $user): void
@@ -177,7 +185,7 @@ class RegisterController extends Controller
             $request->session()->forget(['pending_reg', 'otp_phone', 'otp_purpose']);
             $this->loginNew($request, $user);
 
-            return redirect()->route('dashboard')->with('success', __('স্বাগতম! আপনার অ্যাকাউন্ট চালু হয়েছে। এখনই কেনাকাটা শুরু করুন।'));
+            return redirect()->route('dashboard')->with('success', $this->welcomeText($user));
         }
 
         $user = User::where('phone', $phone)->where('role', User::ROLE_SHOPKEEPER)->first();

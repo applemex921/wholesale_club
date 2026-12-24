@@ -38,28 +38,29 @@
             @if ($kyc?->status === 'rejected')
                 <div class="alert alert-error text-sm"><x-icon name="circle-x" class="w-4 h-4 mt-px" /><div>{{ __('আগের NID যাচাই হয়নি') }}@if ($kyc->note): {{ $kyc->note }}@endif. {{ __('সঠিক ছবি দিয়ে আবার জমা দিন।') }}</div></div>
             @endif
-            <form method="POST" action="{{ route('credit.nid') }}" enctype="multipart/form-data" class="space-y-3" x-data="{ f: null, b: null, s: null, show(e, k) { const file = e.target.files[0]; this[k] = file ? URL.createObjectURL(file) : null } }">
+            <form method="POST" action="{{ route('credit.nid') }}" enctype="multipart/form-data" class="space-y-3" x-data="nidForm" @submit="submit($event)">
                 @csrf
-                <div><label class="label">{{ __('NID নম্বর *') }}</label><input name="nid_no" value="{{ old('nid_no') }}" class="input" inputmode="numeric" maxlength="20" placeholder="{{ __('১০, ১৩ বা ১৭ সংখ্যা') }}" required>
+                <div><label class="label">{{ __('NID নম্বর *') }}</label><input name="nid_no" value="{{ old('nid_no') }}" class="input" inputmode="numeric" maxlength="25" placeholder="{{ __('১০, ১৩ বা ১৭ সংখ্যা') }}" required>
                     @error('nid_no')<div class="err">{{ $message }}</div>@enderror</div>
                 <div class="grid grid-cols-3 gap-2">
-                    @foreach (['nid_front' => ['f', __('NID সামনে *')], 'nid_back' => ['b', __('NID পেছনে')], 'selfie' => ['s', __('সেলফি')]] as $field => [$k, $lbl])
+                    @foreach (['nid_front' => ['f', __('NID সামনে *')], 'nid_back' => ['b', __('NID পেছনে *')], 'selfie' => ['s', __('সেলফি (ঐচ্ছিক)')]] as $field => [$k, $lbl])
                         <label class="cursor-pointer block">
                             <span class="block text-[11px] font-semibold text-slate-500 mb-1">{{ $lbl }}</span>
-                            <span class="relative grid place-items-center h-24 rounded-xl border-2 border-dashed border-slate-200 dark:border-white/10 overflow-hidden hover:border-brand-400">
+                            <span class="relative grid place-items-center h-24 rounded-xl border-2 border-dashed border-slate-200 dark:border-white/10 overflow-hidden hover:border-brand-400" :class="{{ $k }} && 'border-emerald-400 border-solid'">
                                 <img x-show="{{ $k }}" :src="{{ $k }}" class="absolute inset-0 w-full h-full object-cover" alt="">
-                                <span x-show="!{{ $k }}" class="text-slate-400"><x-icon name="camera" class="w-6 h-6" /></span>
+                                <span x-show="!{{ $k }}" class="text-slate-400 text-center text-[11px]"><x-icon name="camera" class="w-6 h-6 mx-auto" />{{ __('ছবি দিন') }}</span>
                             </span>
-                            <input type="file" name="{{ $field }}" accept="image/*" @if ($field === 'selfie') capture="user" @endif class="sr-only" @change="show($event, '{{ $k }}')" @if ($field === 'nid_front') required @endif>
+                            <input type="file" name="{{ $field }}" accept="image/*" @if ($field === 'selfie') capture="user" @endif class="sr-only" @change="pick($event, '{{ $k }}')" @if ($field !== 'selfie') required @endif>
                         </label>
                     @endforeach
                 </div>
                 @error('nid_front')<div class="err">{{ $message }}</div>@enderror @error('nid_back')<div class="err">{{ $message }}</div>@enderror @error('selfie')<div class="err">{{ $message }}</div>@enderror
+                <p class="text-[11px] text-slate-500">{{ __('ক্যামেরায় তোলা বা গ্যালারির যেকোনো ছবি দিন — বড় ছবি নিজে থেকেই ছোট হয়ে যায়।') }}</p>
                 @if (count($limitOptions))
-                    <div><label class="label">{{ __('কত টাকার ক্রেডিট চান? (ঐচ্ছিক)') }}</label>
+                    <div><label class="label">{{ __('কত টাকার ক্রেডিট চান?') }}</label>
                         <select name="requested_limit" class="input"><option value="">{{ __('অ্যাডমিন ঠিক করবেন') }}</option>@foreach ($limitOptions as $opt)<option value="{{ $opt }}" @selected(old('requested_limit') == $opt)>৳{{ number_format($opt) }}</option>@endforeach</select></div>
                 @endif
-                <button class="btn-primary w-full"><x-icon name="send" class="w-4 h-4" /> {{ __('NID জমা দিন') }}</button>
+                <button class="btn-primary w-full" :disabled="sending"><x-icon name="send" class="w-4 h-4" /> <span x-text="busy ? {{ Js::from(__('ছবি তৈরি হচ্ছে...')) }} : (sending ? {{ Js::from(__('জমা হচ্ছে...')) }} : {{ Js::from(__('NID জমা দিন')) }})">{{ __('NID জমা দিন') }}</span></button>
                 <p class="text-[11px] text-slate-500">{{ $needsField ? __('আপনার NID ছবি গোপনে সংরক্ষিত থাকে; শুধু অ্যাডমিন আর আপনার এলাকার ফিল্ড অফিসার যাচাইয়ের জন্য দেখতে পারেন। পরিদর্শনের সময় আসল NID কার্ড হাতের কাছে রাখুন।') : __('আপনার NID ছবি গোপনে সংরক্ষিত থাকে, শুধু অ্যাডমিন দেখতে পারেন।') }}</p>
             </form>
         @endif
